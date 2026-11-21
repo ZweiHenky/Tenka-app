@@ -1,11 +1,11 @@
 import { useState, useCallback } from "react"
-import { View, Text, TouchableOpacity, Image, ActivityIndicator, Switch } from "react-native"
+import { View, Text, TouchableOpacity, Image, ActivityIndicator } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
 import { router, type Href } from "expo-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { authClient } from "@/infrastructure/auth/client"
 import { userApi } from "@/features/users/api/users"
-import { Palette, Radius, Pad, Gap } from "@/constants/theme"
+import { usePalette, Radius, Pad, Gap } from "@/constants/theme"
 import LoadingScreen from "@/shared/components/LoadingScreen"
 import CustomHeader from "@/shared/components/CustomHeader"
 import PullToRefresh from "@/shared/components/PullToRefresh"
@@ -18,12 +18,10 @@ import { isRateLimitError } from "@/infrastructure/api/rate-limit"
 import type { League } from "@/domain/interfaces/league"
 import { accountQuotaKey } from "@/features/users/quota"
 import { billingKeys } from "@/features/billing/hooks/queryKeys"
-import { useNearbyLocationPreferenceStore } from "@/stores/nearbyLocationPreferenceStore"
-import { isNearbyLeagueQuery } from "@/features/league/hooks/leagueQueryKey"
-import { clearNearbyLocationSession } from "@/features/location/useNearbyLocation"
 import type { UserRole } from "@/domain/interfaces/user"
 
 export default function ProfileScreen() {
+  const Palette = usePalette()
   const guard = useNavGuard()
   const { data: session, isPending, refetch: refetchSession } = authClient.useSession()
   const user = session?.user
@@ -35,9 +33,6 @@ export default function ProfileScreen() {
   const [activatingRole, setActivatingRole] = useState(false)
   const [deletingAccount, setDeletingAccount] = useState(false)
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
-  const nearbyLocationEnabled = useNearbyLocationPreferenceStore((state) => state.enabled)
-  const nearbyLocationHydrated = useNearbyLocationPreferenceStore((state) => state.hasHydrated)
-  const setNearbyLocationEnabled = useNearbyLocationPreferenceStore((state) => state.setEnabled)
   const qc = useQueryClient()
   const toast = useToast()
 
@@ -127,14 +122,6 @@ export default function ProfileScreen() {
     }
   }, [handleUserUpdated, phoneVisibleOverride, refetchSession, user])
 
-  const handleToggleNearbyLocation = useCallback((enabled: boolean) => {
-    if (!enabled) clearNearbyLocationSession()
-    setNearbyLocationEnabled(enabled)
-    if (!enabled) {
-      qc.removeQueries({ predicate: (query) => isNearbyLeagueQuery(query.queryKey) })
-    }
-  }, [qc, setNearbyLocationEnabled])
-
   if (isPending) {
     return (
       <View style={{ flex: 1, backgroundColor: Palette.black }}>
@@ -152,7 +139,7 @@ export default function ProfileScreen() {
           onPress={() => router.replace("/(auth)/sign-in")}
           style={{ backgroundColor: Palette.cyan, paddingVertical: Pad.md, paddingHorizontal: Pad.xl, borderRadius: Radius.md }}
         >
-          <Text style={{ color: Palette.black, fontWeight: "600" }}>Iniciar sesión</Text>
+          <Text style={{ color: Palette.onAccent, fontWeight: "600" }}>Iniciar sesión</Text>
         </TouchableOpacity>
       </View>
     )
@@ -191,28 +178,6 @@ export default function ProfileScreen() {
             />
           </View>
 
-          <View style={{ backgroundColor: Palette.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Palette.border, padding: Pad.xl, gap: Gap.md }}>
-            <Text style={{ fontSize: 12, fontWeight: "600", color: Palette.textMuted, textTransform: "uppercase", letterSpacing: 1 }}>
-              Privacidad y ubicación
-            </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.base }}>
-              <View style={{ flex: 1, gap: Gap.micro }}>
-                <Text style={{ color: Palette.text, fontSize: 16, fontWeight: "600" }}>Ligas cercanas</Text>
-                <Text style={{ color: Palette.textMuted, fontSize: 13, lineHeight: 19 }}>
-                  Usa tu ubicación aproximada para ordenar el inicio. Tenka no la guarda.
-                </Text>
-              </View>
-              <Switch
-                value={nearbyLocationEnabled}
-                disabled={!nearbyLocationHydrated}
-                onValueChange={handleToggleNearbyLocation}
-                trackColor={{ false: Palette.surfaceLight, true: Palette.cyanDark }}
-                thumbColor={nearbyLocationEnabled ? Palette.cyan : Palette.textMuted}
-                ios_backgroundColor={Palette.surfaceLight}
-              />
-            </View>
-          </View>
-
           <TouchableOpacity
             onPress={() => guard(() => router.push("/(drawer)/account/billing" as Href))}
             accessibilityRole="button"
@@ -240,35 +205,6 @@ export default function ProfileScreen() {
             <MaterialIcons name="chevron-right" size={24} color={Palette.textMuted} />
           </TouchableOpacity>
 
-          {role === "ADMINISTRADOR" ? (
-            <TouchableOpacity
-              onPress={() => guard(() => router.push("/(drawer)/account/operational-control" as Href))}
-              accessibilityRole="button"
-              accessibilityLabel="Abrir control operacional de billing"
-              activeOpacity={0.75}
-              style={{
-                minHeight: 72,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: Gap.base,
-                backgroundColor: Palette.surface,
-                borderRadius: Radius.xl,
-                borderWidth: 1,
-                borderColor: Palette.warning,
-                padding: Pad.base,
-              }}
-            >
-              <View style={{ width: 44, height: 44, borderRadius: Radius.lg, backgroundColor: Palette.warning10, alignItems: "center", justifyContent: "center" }}>
-                <MaterialIcons name="admin-panel-settings" size={24} color={Palette.warning} />
-              </View>
-              <View style={{ flex: 1, gap: Gap.micro }}>
-                <Text style={{ color: Palette.text, fontSize: 16, fontWeight: "600" }}>Control operacional de billing</Text>
-                <Text style={{ color: Palette.textMuted, fontSize: 13 }}>Habilita o pausa compras nuevas del ambiente actual.</Text>
-              </View>
-              <MaterialIcons name="chevron-right" size={24} color={Palette.textMuted} />
-            </TouchableOpacity>
-          ) : null}
-
           {role !== "LIGA" && role !== "ADMINISTRADOR" ? (
             <TouchableOpacity
               onPress={handleActivateLeagueRole}
@@ -287,13 +223,16 @@ export default function ProfileScreen() {
             {signingOut ? <ActivityIndicator color={Palette.danger} /> : <Text style={{ color: Palette.danger, fontSize: 16, fontWeight: "600" }}>Cerrar sesión</Text>}
           </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => setDeleteModalOpen(true)}
-            disabled={deletingAccount}
-            style={{ backgroundColor: Palette.danger10, borderWidth: 1, borderColor: Palette.danger, borderRadius: Radius.xl, paddingVertical: Pad.base, alignItems: "center", marginTop: Gap.base, opacity: deletingAccount ? 0.5 : 1 }}
-          >
-            {deletingAccount ? <ActivityIndicator color={Palette.danger} /> : <Text style={{ color: Palette.danger, fontSize: 16, fontWeight: "600" }}>Eliminar cuenta</Text>}
-          </TouchableOpacity>
+          <View style={{ gap: Gap.md, marginTop: Gap.base }}>
+            <Text style={{ fontSize: 12, fontWeight: "600", color: Palette.danger, textTransform: "uppercase", letterSpacing: 1 }}>Zona de riesgo</Text>
+            <TouchableOpacity
+              onPress={() => setDeleteModalOpen(true)}
+              disabled={deletingAccount}
+              style={{ backgroundColor: Palette.danger10, borderWidth: 1, borderColor: Palette.danger, borderRadius: Radius.xl, paddingVertical: Pad.base, alignItems: "center", opacity: deletingAccount ? 0.5 : 1 }}
+            >
+              {deletingAccount ? <ActivityIndicator color={Palette.danger} /> : <Text style={{ color: Palette.danger, fontSize: 16, fontWeight: "600" }}>Eliminar cuenta</Text>}
+            </TouchableOpacity>
+          </View>
         </View>
       </PullToRefresh>
 
@@ -315,6 +254,7 @@ export default function ProfileScreen() {
 }
 
 function PhoneSection({ phone, isPublic, isSaving, onToggle }: { phone: string; isPublic: boolean; isSaving: boolean; onToggle: () => void }) {
+  const Palette = usePalette()
   const hasPhone = !!phone
 
   return (
@@ -354,6 +294,7 @@ function PhoneSection({ phone, isPublic, isSaving, onToggle }: { phone: string; 
 }
 
 function Section({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+  const Palette = usePalette()
   return (
     <View>
       <Text style={{ fontSize: 12, fontWeight: "600", color: Palette.textMuted, marginBottom: Gap.micro, textTransform: "uppercase", letterSpacing: 1 }}>

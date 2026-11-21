@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { router } from "expo-router"
 import * as Linking from "expo-linking"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts, type ThemePalette } from "@/constants/theme"
 import { useToast } from "@/shared/components/Toast"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import LoadingScreen from "@/shared/components/LoadingScreen"
@@ -17,12 +17,12 @@ import { allocationsFromAnnotations, buildResultPayload, buildScorerCandidates, 
 import ParticipacionEditor from "@/features/partido/components/ParticipacionEditor"
 import { getRetryAfterSeconds, isRateLimitError } from "@/infrastructure/api/rate-limit"
 
-const TIPO_INFO = {
+const createTipoInfo = (Palette: ThemePalette) => ({
   REGULAR: { label: "Regular", color: Palette.cyan, background: Palette.cyan10 },
   AMISTOSO: { label: "Amistoso", color: Palette.success, background: Palette.success10 },
   COMPLEMENTO: { label: "Completar", color: Palette.warning, background: Palette.warning10 },
   ELIMINATORIA: { label: "Eliminatoria", color: Palette.playoff, background: Palette.playoff10 },
-} as const
+} as const)
 
 function parseTokenFromUrl(url: string | null): string | null {
   if (!url) return null
@@ -33,6 +33,8 @@ function parseTokenFromUrl(url: string | null): string | null {
 }
 
 export default function ArbitroScreen() {
+  const Palette = usePalette()
+  const TIPO_INFO = createTipoInfo(Palette)
   const toast = useToast()
   const insets = useSafeAreaInsets()
   const deepLink = Linking.useLinkingURL()

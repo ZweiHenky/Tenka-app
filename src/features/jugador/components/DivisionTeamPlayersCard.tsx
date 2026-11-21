@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import { POSICIONES_JUGADOR } from "@/domain/interfaces/player"
 import { useAssignJugadorToDivision, useDivisionJugadores, useJugadores, useRemoveJugadorFromDivision } from "@/features/jugador/hooks/useJugadores"
 
@@ -9,6 +9,7 @@ function formatPosicion(posicion: string) {
 }
 
 export default function DivisionTeamPlayersCard({ divisionId, equipoId, equipoNombre }: { divisionId: string; equipoId: string; equipoNombre: string }) {
+  const Palette = usePalette()
   const { data: plantilla = [], isLoading: loadingPlantilla } = useJugadores(equipoId)
   const { data: habilitados = [], isLoading: loadingHabilitados } = useDivisionJugadores(divisionId, equipoId)
   const assign = useAssignJugadorToDivision()

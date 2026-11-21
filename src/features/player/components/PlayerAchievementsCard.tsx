@@ -1,6 +1,6 @@
 import { Text, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import { formatMonthYear } from "@/shared/utils/date-time"
 import type { CampeonatoJugador } from "@/features/division-campeon/api/divisionCampeon"
 
@@ -16,6 +16,7 @@ interface Props {
  * títulos no necesita que se lo recuerden.
  */
 export default function PlayerAchievementsCard({ logros }: Props) {
+  const Palette = usePalette()
   if (logros.length === 0) return null
 
   return (

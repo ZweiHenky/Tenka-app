@@ -44,12 +44,13 @@ describe("Google Play sandbox purchase policy", () => {
       catalogPurchasesEnabled: true,
       activeCheckoutRecovered: true,
       activeCheckoutExists: false,
+      activeChangeExists: false,
       prerequisitesReady: true,
     }
     expect(canStartGooglePlaySandboxPurchase(ready)).toBe(true)
     const booleanKeys = Object.keys(ready).filter((key) => key !== "effectiveAccess") as Exclude<keyof typeof ready, "effectiveAccess">[]
     for (const key of booleanKeys) {
-      if (key === "activeCheckoutExists") {
+      if (key === "activeCheckoutExists" || key === "activeChangeExists") {
         expect(canStartGooglePlaySandboxPurchase({ ...ready, [key]: true })).toBe(false)
       } else {
         expect(canStartGooglePlaySandboxPurchase({ ...ready, [key]: false })).toBe(false)
@@ -67,6 +68,7 @@ describe("Google Play sandbox purchase policy", () => {
         catalogPurchasesEnabled: true,
         activeCheckoutRecovered: true,
         activeCheckoutExists: false,
+        activeChangeExists: false,
         prerequisitesReady: true,
       })).toBe(false)
     },
@@ -80,6 +82,7 @@ describe("Google Play sandbox purchase policy", () => {
       catalogPurchasesEnabled: true,
       activeCheckoutRecovered: true,
       activeCheckoutExists: false,
+      activeChangeExists: false,
       prerequisitesReady: true,
     })).toBe(true)
   })

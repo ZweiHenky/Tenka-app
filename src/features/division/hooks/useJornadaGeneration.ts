@@ -7,6 +7,7 @@ import { useToast } from "@/shared/components/Toast"
 import { divisionApi } from "@/features/division/api/divisions"
 import { courtAvailabilityApi } from "@/features/court-availability/api/courtAvailability"
 import { planFromAvailability } from "@/features/court-availability/planner"
+import { useAds } from "@/features/ads/context"
 
 interface UseJornadaGenerationOptions {
   divisionId: string
@@ -30,6 +31,7 @@ export function useJornadaGeneration({
   onGenerated,
 }: UseJornadaGenerationOptions) {
   const toast = useToast()
+  const { opportunity } = useAds()
   const generateNext = useGenerateNextJornada()
   const [checkingAvailability, setCheckingAvailability] = useState(false)
   const generationAttemptRef = useRef<{ fingerprint: string; key: string } | null>(null)
@@ -155,6 +157,7 @@ export function useJornadaGeneration({
       setHabilitadosStore(divisionId, [])
       onGenerated()
       toast.success("Jornada generada")
+      await opportunity("management-success")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo generar la jornada")
     }
@@ -174,6 +177,7 @@ export function useJornadaGeneration({
     replaceSlots,
     setHabilitadosStore,
     onGenerated,
+    opportunity,
     toast,
   ])
 

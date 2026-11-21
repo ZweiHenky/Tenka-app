@@ -3,7 +3,7 @@ import { ActivityIndicator, Share, Text, TouchableOpacity, View } from "react-na
 import { router, useLocalSearchParams } from "expo-router"
 import { useQuery } from "@tanstack/react-query"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import { divisionEquipoApi } from "@/features/division-equipo/api/division-equipo"
 import DivisionRosterGroups from "@/features/jugador/components/DivisionRosterGroups"
 import { useDivisionJugadores } from "@/features/jugador/hooks/useJugadores"
@@ -17,6 +17,7 @@ import { env } from "@/infrastructure/config/env"
 import { publicAppLink } from "@/shared/utils/public-app-link"
 
 export default function PublicDivisionTeamScreen() {
+  const Palette = usePalette()
   const openRoute = useHistoryAwareNavigation()
   const { id, divisionId } = useLocalSearchParams<{ id: string; divisionId: string }>()
   const { data: team, isLoading: loadingTeam, error: teamError, refetch: refetchTeam } = useTeam(id)

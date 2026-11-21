@@ -6,7 +6,7 @@ import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
 import type { TourStep } from "@wrack/react-native-tour-guide"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import { useTeam } from "@/features/team/hooks/useTeams"
 import { divisionApi } from "@/features/division/api/divisions"
 import DivisionRosterGroups from "@/features/jugador/components/DivisionRosterGroups"
@@ -21,6 +21,7 @@ import PullToRefresh from "@/shared/components/PullToRefresh"
 import { useNavGuard } from "@/shared/hooks/useNavGuard"
 
 export default function TeamDivisionPlayersScreen() {
+  const Palette = usePalette()
   const guard = useNavGuard()
   const { id: equipoId, divisionId } = useLocalSearchParams<{ id: string; divisionId: string }>()
   const { data: team, isLoading: loadingTeam, error: teamError, refetch: refetchTeam } = useTeam(equipoId)
@@ -85,6 +86,7 @@ export default function TeamDivisionPlayersScreen() {
           habStep,
         ],
         tourConfig({
+          palette: Palette,
           tourId: "team-division-players-v1",
           insets,
           getCurrentScrollOffset: () => scrollOffsetRef.current,
@@ -92,7 +94,7 @@ export default function TeamDivisionPlayersScreen() {
       )
     }
     init()
-  }, [isFocused, tourLoading, tourError, team, division, session?.user, habilitados.length, habSectionReady, startTour, insets])
+  }, [isFocused, tourLoading, tourError, team, division, session?.user, habilitados.length, habSectionReady, startTour, insets, Palette])
 
   const handleRefresh = async () => {
     setRefreshing(true)

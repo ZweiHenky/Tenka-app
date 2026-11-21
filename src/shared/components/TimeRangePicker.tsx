@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { View, Text, TouchableOpacity, Keyboard } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import {
   calculateTimeRangeCapacity,
   parseTimeRanges,
@@ -27,6 +27,7 @@ interface TimeSelectorProps {
 }
 
 function TimeSelector({ label, value, onChange }: TimeSelectorProps) {
+  const Palette = usePalette()
   const [selectedHour = "00", selectedMinute = "00"] = value.split(":")
 
   return (
@@ -59,7 +60,7 @@ function TimeSelector({ label, value, onChange }: TimeSelectorProps) {
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: Gap.micro }}>
         {TIME_MINUTES.map((minute) => (
           <TouchableOpacity key={minute} onPress={() => onChange(setTimeMinute(value, minute))} style={{ minWidth: 42, paddingVertical: Pad.sm, paddingHorizontal: Pad.sm, borderRadius: Radius.md, backgroundColor: selectedMinute === minute ? Palette.cyan : Palette.surfaceLight, borderWidth: 1, borderColor: selectedMinute === minute ? Palette.cyan : Palette.border }}>
-            <Text style={{ fontSize: 13, fontFamily: Fonts.semiBold, color: selectedMinute === minute ? Palette.black : Palette.text, textAlign: "center" }}>{minute}</Text>
+            <Text style={{ fontSize: 13, fontFamily: Fonts.semiBold, color: selectedMinute === minute ? Palette.onAccent : Palette.text, textAlign: "center" }}>{minute}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -73,6 +74,7 @@ function capacityLabel(matchCount: number, remainingMinutes: number): string {
 }
 
 export function TimeRangePicker({ value, onChange, matchDuration, breakDuration = 0 }: Props) {
+  const Palette = usePalette()
   const [open, setOpen] = useState(false)
   const [editingIndex, setEditingIndex] = useState(-1)
   const [tempStart, setTempStart] = useState("")
@@ -121,7 +123,7 @@ export function TimeRangePicker({ value, onChange, matchDuration, breakDuration 
     <View style={{ gap: Gap.sm }}>
       {ranges.map((range, i) => (
         <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm }}>
-          <TouchableOpacity onPress={() => openPickerForIndex(i)} style={{ flex: 1, flexDirection: "row", alignItems: "center", backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, paddingHorizontal: Pad.md, paddingVertical: Pad.sm, gap: Gap.sm }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Editar rango de ${range.start} a ${range.end}`} onPress={() => openPickerForIndex(i)} style={{ flex: 1, minHeight: 48, flexDirection: "row", alignItems: "center", backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, paddingHorizontal: Pad.md, paddingVertical: Pad.sm, gap: Gap.sm }}>
             <MaterialIcons name="access-time" size={20} color={Palette.cyan} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontSize: 14, fontFamily: Fonts.sans, color: Palette.text }}>{range.start} - {range.end}</Text>
@@ -136,12 +138,12 @@ export function TimeRangePicker({ value, onChange, matchDuration, breakDuration 
             </View>
             <MaterialIcons name="edit" size={18} color={Palette.textSecondary} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => removeRange(i)} style={{ padding: 4 }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Quitar rango de ${range.start} a ${range.end}`} onPress={() => removeRange(i)} style={{ minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center", padding: 4 }}>
             <MaterialIcons name="close" size={20} color={Palette.danger} />
           </TouchableOpacity>
         </View>
       ))}
-      <TouchableOpacity onPress={addRange} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", backgroundColor: Palette.cyan10, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.cyan, paddingVertical: Pad.sm, gap: Gap.sm }}>
+      <TouchableOpacity accessibilityRole="button" onPress={addRange} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", backgroundColor: Palette.cyan10, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.cyan, paddingVertical: Pad.sm, gap: Gap.sm }}>
         <MaterialIcons name="add" size={20} color={Palette.cyan} />
         <Text style={{ fontSize: 14, fontFamily: Fonts.sans, color: Palette.cyan }}>Agregar rango</Text>
       </TouchableOpacity>
@@ -169,7 +171,7 @@ export function TimeRangePicker({ value, onChange, matchDuration, breakDuration 
                 <Text style={{ fontSize: 15, fontFamily: Fonts.semiBold, color: Palette.danger }}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={confirmRange} style={{ flex: 1, paddingVertical: Pad.sm, borderRadius: Radius.md, backgroundColor: Palette.cyan, alignItems: "center" }}>
-                <Text style={{ fontSize: 15, fontFamily: Fonts.semiBold, color: Palette.black }}>Confirmar</Text>
+                <Text style={{ fontSize: 15, fontFamily: Fonts.semiBold, color: Palette.onAccent }}>Confirmar</Text>
               </TouchableOpacity>
             </View>
       </AppBottomSheetModal>

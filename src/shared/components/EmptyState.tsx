@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 
 interface Props {
   message: string
@@ -10,6 +10,7 @@ interface Props {
 }
 
 export default function EmptyState({ message, icon = "info-outline", actionLabel, onAction }: Props) {
+  const Palette = usePalette()
   return (
     <View style={{ alignItems: "center", gap: Gap.md, paddingVertical: Pad.xl, paddingHorizontal: Pad.xl }}>
       <MaterialIcons name={icon} size={40} color={Palette.textMuted} />
@@ -25,7 +26,7 @@ export default function EmptyState({ message, icon = "info-outline", actionLabel
             paddingHorizontal: Pad.lg,
           }}
         >
-          <Text style={{ color: Palette.black, fontFamily: Fonts.semiBold, fontSize: 14 }}>{actionLabel}</Text>
+          <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold, fontSize: 14 }}>{actionLabel}</Text>
         </TouchableOpacity>
       ) : null}
     </View>

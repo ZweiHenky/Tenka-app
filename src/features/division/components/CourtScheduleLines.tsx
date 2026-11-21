@@ -1,6 +1,6 @@
 import { View, Text } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Gap, usePalette, Fonts } from "@/constants/theme"
 import { formatDiasCortos } from "@/features/division/utils/divisionDays"
 import type { CourtScheduleLine } from "@/features/division/utils/court-schedule-selection"
 
@@ -12,6 +12,7 @@ import type { CourtScheduleLine } from "@/features/division/utils/court-schedule
  * superficie pensada para hojear.
  */
 export default function CourtScheduleLines({ lines }: { lines: CourtScheduleLine[] }) {
+  const Palette = usePalette()
   if (lines.length === 0) return null
 
   return (

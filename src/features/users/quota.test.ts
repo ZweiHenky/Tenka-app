@@ -22,6 +22,24 @@ describe("account quota rules", () => {
     expect(quotaCount(quota, "leagues")).toBe("4 ligas · Sin límite")
   })
 
+  it("allows the third free division, stops the fourth and recognizes unlimited paid divisions", () => {
+    const generalQuota: AccountQuota = {
+      role: "LIGA",
+      limits: { teams: null, leagues: 1, divisions: 3, activeDivisions: null },
+      usage: { teams: 100, leagues: 1, divisions: 2, activeDivisions: 2 },
+    }
+    expect(quotaIsExhausted(generalQuota, "divisions")).toBe(false)
+    expect(quotaCount(generalQuota, "divisions")).toBe("2 de 3 divisiones")
+
+    const atLimit = { ...generalQuota, usage: { ...generalQuota.usage, divisions: 3 } }
+    expect(quotaIsExhausted(atLimit, "divisions")).toBe(true)
+    expect(quotaCount(atLimit, "divisions")).toBe("3 de 3 divisiones")
+    expect(quotaIsExhausted(atLimit, "teams")).toBe(false)
+    expect(quotaIsExhausted(atLimit, "leagues")).toBe(true)
+    expect(quotaIsExhausted({ ...atLimit, limits: { ...atLimit.limits, divisions: null } }, "divisions")).toBe(false)
+    expect(quotaIsExhausted(atLimit, "activeDivisions")).toBe(false)
+  })
+
   it("guards only transitions that add active capacity", () => {
     expect(increasesActiveDivisionCapacity("BORRADOR", "EN_CURSO")).toBe(true)
     expect(increasesActiveDivisionCapacity("FINALIZADA", "EN_CURSO")).toBe(true)

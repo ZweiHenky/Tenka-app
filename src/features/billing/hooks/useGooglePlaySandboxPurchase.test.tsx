@@ -68,7 +68,7 @@ describe("useGooglePlaySandboxPurchase", () => {
     mocks.putPurchaseSelection.mockResolvedValue({ id: "selection-1", version: 1, status: "DRAFT", items: [] })
     mocks.startCheckout.mockResolvedValue({
       id: "attempt-1", offeringId: "capacity_2", packageId: "$rc_monthly",
-      productIdentifier: "tenka_capacity_2:monthly", billingInterval: "MONTHLY",
+      productIdentifier: "tenka_capacity_2:monthly", billingInterval: "MONTHLY", targetCapacity: 2,
     })
     mocks.reportCheckoutOutcome.mockResolvedValue({ id: "attempt-1", status: "VERIFICATION_PENDING" })
     mocks.sync.mockResolvedValue({
@@ -97,6 +97,35 @@ describe("useGooglePlaySandboxPurchase", () => {
     expect(mocks.reportCheckoutOutcome).toHaveBeenCalledWith("attempt-1", "SDK_CONFIRMED")
     expect(mocks.sync).toHaveBeenCalledOnce()
     expect(invalidate).toHaveBeenCalledTimes(4)
+  })
+
+  it.each([11, 12, 13, 14, 15])("blocks a new monthly purchase for %s divisions before creating checkout", async (capacity) => {
+    const { result } = setup()
+    await act(async () => {
+      await expect(result.current.mutateAsync({ ...purchase, period: { ...period, capacity } })).rejects.toMatchObject({ code: "DISABLED" })
+    })
+    expect(mocks.putPurchaseSelection).not.toHaveBeenCalled()
+    expect(mocks.startCheckout).not.toHaveBeenCalled()
+    expect(mocks.purchase).not.toHaveBeenCalled()
+  })
+
+  it("blocks an oversized backend checkout snapshot before native I/O", async () => {
+    mocks.startCheckout.mockResolvedValue({ billingInterval: "MONTHLY", targetCapacity: 11 })
+    const { result } = setup()
+    await act(async () => {
+      await expect(result.current.mutateAsync(purchase)).rejects.toMatchObject({ code: "DISABLED" })
+    })
+    expect(mocks.purchase).not.toHaveBeenCalled()
+  })
+
+  it.each(["QUARTERLY", "ANNUAL"] as const)("blocks a new %s purchase before creating a selection or opening Google Play", async (billingInterval) => {
+    const { result } = setup()
+    await act(async () => {
+      await expect(result.current.mutateAsync({ ...purchase, period: { ...period, billingInterval } })).rejects.toMatchObject({ code: "DISABLED" })
+    })
+    expect(mocks.putPurchaseSelection).not.toHaveBeenCalled()
+    expect(mocks.startCheckout).not.toHaveBeenCalled()
+    expect(mocks.purchase).not.toHaveBeenCalled()
   })
 
   it.each([

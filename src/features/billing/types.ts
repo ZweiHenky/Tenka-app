@@ -23,6 +23,7 @@ export type BillingChangePreviewReason =
   | "LOCAL_GRACE"
   | "EVIDENCE_INVALID"
   | "CURRENT_VARIANT_UNKNOWN"
+  | "GOOGLE_DEFERRED_SAME_PRODUCT_UNSUPPORTED"
   | "UNSUPPORTED_STORE"
   | "NO_CHANGE"
 export type BillingNextAction =
@@ -30,6 +31,7 @@ export type BillingNextAction =
   | "WAIT_FOR_FIRST_VERIFICATION"
   | "SCHEDULE_PERIOD_CHANGE"
   | "WAIT_FOR_SCHEDULE_VERIFICATION"
+  | "WAIT_FOR_SCHEDULED_EFFECTIVE"
 export type BillingChangeExecutionStep = "FIRST" | "FINAL"
 export type BillingChangeReplacementMode = "CHARGE_PRORATED_PRICE" | "DEFERRED"
 
@@ -56,6 +58,7 @@ export interface FreeManagementGrant {
 }
 
 export interface SubscriptionManagement {
+  billingInterval?: BillingInterval | null
   url: string
   store: BillingStore
   storeProductId?: string | null
@@ -71,6 +74,7 @@ export interface BillingChangeVariant {
 }
 
 export interface BillingChangePreview {
+  assignedDivisionIds?: string[]
   eligible: boolean
   reason: BillingChangePreviewReason | null
   store: BillingStore
@@ -95,6 +99,7 @@ export interface BillingChangeOperation {
 }
 
 export interface BillingActiveChangeOperation {
+  scheduledAt?: string | null
   id: string
   status: BillingChangeOperationStatus
   version: number
@@ -102,8 +107,8 @@ export interface BillingActiveChangeOperation {
   current: BillingChangeVariant
   target: BillingChangeVariant
   firstStep: BillingChangeVariant
-  direction: "UPGRADE"
-  timing: "TWO_STEP"
+  direction: "UPGRADE" | "DOWNGRADE"
+  timing: "TWO_STEP" | "IMMEDIATE" | "DEFERRED"
   requiresRenewalSelection: boolean
   activeAttempt: BillingActiveChangeAttempt | null
 }
@@ -274,7 +279,7 @@ export interface BillingChangeCheckoutAttempt {
 export type BillingChangeExecutionInstruction =
   | {
     step: "FIRST"
-    replacementMode: "CHARGE_PRORATED_PRICE"
+    replacementMode: "CHARGE_PRORATED_PRICE" | "DEFERRED"
     sourceVariant: BillingChangeVariant
     targetVariant: BillingChangeVariant
   }

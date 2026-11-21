@@ -1,279 +1,188 @@
-import { useCallback, useMemo, useRef, useState } from "react"
-import { View, Text, TouchableOpacity, Image, Linking } from "react-native"
-import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useMemo, useState } from "react"
+import { View, Text, TouchableOpacity, Image, Linking, StyleSheet } from "react-native"
 import { router } from "expo-router"
 import { LinearGradient } from "expo-linear-gradient"
 import { MaterialIcons } from "@expo/vector-icons"
-import { BottomSheetBackdrop, BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts, type ThemePalette } from "@/constants/theme"
 import LogoImage from "@/shared/components/LogoImage"
+import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import type { PublicLeagueListDto } from "@/features/league/api/leagues"
 import { useLigaFavoritaStore } from "@/stores/ligaFavoritaStore"
-import { parseTimeRanges } from "@/shared/utils/time-range"
 import { formatDiasCortos } from "@/features/division/utils/divisionDays"
-import CourtSchedulePicker from "@/features/division/components/CourtSchedulePicker"
-import { courtScheduleLines, selectedCourtSchedule } from "@/features/division/utils/court-schedule-selection"
 import { divisionLabel } from "@/features/division/utils/division-label"
 import { formatDistance } from "@/features/league/utils/format-distance"
 import { useNavGuard } from "@/shared/hooks/useNavGuard"
+import { googleMapsUrl } from "@/shared/utils/maps-url"
 
 interface Props {
   league: PublicLeagueListDto
   ubicacionTexto?: string
 }
 
-function colorEstado(nombre: string): string {
-  switch (nombre) {
-    case "ABIERTA": return Palette.warning
-    case "EN CURSO": return Palette.success
-    case "FINALIZADO": return Palette.cyan
-    default: return Palette.textMuted
-  }
-}
-
-export default function PublicLeagueCard({ league: l, ubicacionTexto }: Props) {
+export default function PublicLeagueCard({ league, ubicacionTexto }: Props) {
+  const Palette = usePalette()
+  const styles = useMemo(() => createStyles(Palette), [Palette])
   const guard = useNavGuard()
   const [selectedDivision, setSelectedDivision] = useState<string | null>(null)
-  const [selectedCancha, setSelectedCancha] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const rangePickerRef = useRef<BottomSheetModal>(null)
-  const snapPoints = useMemo(() => ["50%"], [])
+  const [cardPressed, setCardPressed] = useState(false)
   const toggleFav = useLigaFavoritaStore((s) => s.toggle)
-  const esFav = useLigaFavoritaStore((s) => s.esFavorito(l.id))
-  const distanceText = formatDistance(l.distanceKm)
-
-  const current = l.divisiones && l.divisiones.length > 0
-    ? (selectedDivision ? l.divisiones.find((d) => d.id === selectedDivision) ?? l.divisiones[0] : l.divisiones[0])
+  const esFav = useLigaFavoritaStore((s) => s.esFavorito(league.id))
+  const distanceText = formatDistance(league.distanceKm)
+  const address = ubicacionTexto ?? league.ubicacion?.nombreCompleto
+  const divisions = league.divisiones ?? []
+  const current = divisions.find((division) => division.id === selectedDivision) ?? divisions[0]
+  const hasMultipleDivisions = divisions.length > 1
+  const courts = current?.canchaHorarios ?? []
+  // Never present the union of multiple courts as one actual playing schedule.
+  const schedule = courts.length === 1 ? courts[0] : courts.length === 0 ? current : null
+  const scheduleText = schedule
+    ? [schedule.diasPartido ? formatDiasCortos(schedule.diasPartido) : null, schedule.horarioPartido].filter(Boolean).join(" · ")
     : null
 
-  // Los escalares de la división son la **unión** de sus canchas; el selector permite bajar a una.
-  const porCancha = courtScheduleLines(current?.canchaHorarios)
-  const horario = selectedCourtSchedule(porCancha, current ?? { diasPartido: null, horarioPartido: null }, selectedCancha)
-  const ranges = parseTimeRanges(horario.horarioPartido ?? "")
-
-  const insets = useSafeAreaInsets()
-
-  const renderBackdrop = useCallback((props: any) => (
-    <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.5} />
-  ), [])
-
-  const selectDivision = (id: string) => {
-    setSelectedDivision(id)
-    // Sin esto quedaría elegida una cancha de la división anterior.
-    setSelectedCancha(null)
-    setPickerOpen(false)
-  }
-
-  const handleNav = () => guard(() => router.push({ pathname: "/(public)/liga/[id]", params: { id: l.id } }))
+  const openLeague = () => guard(() => router.push({
+    pathname: "/(public)/liga/[id]",
+    params: { id: league.id, ...(current ? { divisionId: current.id } : {}) },
+  }))
 
   return (
-    <TouchableOpacity activeOpacity={0.85} onPress={handleNav} style={{ borderRadius: Radius.lg, backgroundColor: Palette.surface, borderWidth: 1, borderColor: Palette.border, elevation: 2, shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.25, shadowRadius: 6 }}>
-      <View style={{ position: "relative", overflow: "hidden", borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg }}>
-        <Image source={l.cancha ? { uri: l.cancha } : require("@/assets/ejemplos/cancha.png")} style={{ width: "100%", height: 160 }} resizeMode="cover" />
-        <LinearGradient
-          colors={["rgba(0,0,0,0.20)", "rgba(0,0,0,0.90)"]}
-          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-        />
-        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, padding: Pad.base, justifyContent: "flex-end" }}>
-          {current?.estadoLiga ? (
-            <View style={{ position: "absolute", top: 12, left: 0 }}>
-              <View style={{ backgroundColor: colorEstado(current.estadoLiga.nombre.toUpperCase()), paddingHorizontal: 14, paddingVertical: 5, borderTopRightRadius: 6, borderBottomRightRadius: 6, elevation: 4, shadowColor: "#000", shadowOffset: { width: 1, height: 1 }, shadowOpacity: 0.3, shadowRadius: 2 }}>
-                <Text style={{ fontSize: 11, fontFamily: Fonts.semiBold, color: Palette.black }}>{current.estadoLiga.nombre}</Text>
-              </View>
-              <View style={{ width: 0, height: 0, borderLeftWidth: 8, borderLeftColor: "transparent", borderTopWidth: 6, borderTopColor: "rgba(0,0,0,0.2)" }} />
-            </View>
-          ) : null}
-          <TouchableOpacity
-            onPress={(e) => { e.stopPropagation(); toggleFav({ id: l.id, nombre: l.nombre, cancha: l.cancha, logo: l.logo }) }}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            style={{ position: "absolute", top: 12, right: 12, zIndex: 20, elevation: 20, width: 34, height: 34, borderRadius: 17, backgroundColor: Palette.dark, borderWidth: 1.5, borderColor: esFav ? Palette.warning : Palette.textMuted, alignItems: "center", justifyContent: "center" }}
-          >
-            <MaterialIcons name={esFav ? "star" : "star-outline"} size={20} color={esFav ? Palette.warning : Palette.text} />
-          </TouchableOpacity>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.base }}>
-            <LogoImage uri={l.logo} size={44} ring={Palette.cyan} shadow />
+    <View style={[styles.card, cardPressed && styles.cardPressed]}>
+      <View style={styles.cover}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Ver ${league.nombre}`} activeOpacity={0.85} onPress={openLeague}
+          onPressIn={() => setCardPressed(true)} onPressOut={() => setCardPressed(false)}>
+          <Image source={league.cancha ? { uri: league.cancha } : require("@/assets/ejemplos/cancha.png")} style={styles.image} resizeMode="cover" />
+          <LinearGradient colors={["rgba(0,0,0,0.05)", "rgba(0,0,0,0.85)"]} style={StyleSheet.absoluteFill} />
+          <View style={styles.identity}>
+            <LogoImage uri={league.logo} size={40} ring={Palette.cyan} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: Palette.text, fontSize: 16, fontFamily: Fonts.displayBold }}>{l.nombre}</Text>
-              <View style={{ width: 80, height: 1, backgroundColor: Palette.cyan, borderRadius: 1, marginVertical: Gap.sm }} />
-              {l.descripcion ? <Text style={{ color: Palette.textSecondary, fontSize: 12, fontFamily: Fonts.sans }} numberOfLines={2}>{l.descripcion}</Text> : null}
+              <Text numberOfLines={2} style={styles.title}>{league.nombre}</Text>
+              <Text style={styles.coverCaption}>{divisions.length} {divisions.length === 1 ? "división" : "divisiones"}</Text>
             </View>
           </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={esFav ? `Quitar ${league.nombre} de favoritas` : `Guardar ${league.nombre} en favoritas`}
+          accessibilityState={{ selected: esFav }}
+          onPress={() => toggleFav({ id: league.id, nombre: league.nombre, cancha: league.cancha, logo: league.logo })}
+          style={styles.favorite}
+        >
+          <MaterialIcons name={esFav ? "star" : "star-outline"} size={22} color={esFav ? Palette.warning : Palette.white} />
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.body}>
+        {address || distanceText ? (
+          <View style={styles.row}>
+            <MaterialIcons name="location-on" size={16} color={Palette.textMuted} />
+            <Text numberOfLines={1} style={styles.address}>{address ?? "Ubicación de la liga"}</Text>
+            {distanceText ? <Text style={styles.distance}>a {distanceText}</Text> : null}
+          </View>
+        ) : null}
+
+        {current ? (
+          <>
+            {hasMultipleDivisions ? (
+              <TouchableOpacity
+                accessibilityRole="button" accessibilityLabel={`Cambiar división. Actual: ${divisionLabel(current)}`}
+                onPress={() => setPickerOpen(true)} style={styles.divisionSelector}
+              >
+                <Text numberOfLines={1} style={styles.divisionName}>{divisionLabel(current)}</Text>
+                <Text style={styles.moreDivisions}>+{divisions.length - 1}</Text>
+                <MaterialIcons name="expand-more" size={20} color={Palette.cyan} />
+              </TouchableOpacity>
+            ) : (
+              <Text numberOfLines={2} style={styles.divisionName}>{divisionLabel(current)}</Text>
+            )}
+
+            <View style={styles.chips}>
+              {current.tipo ? <Text style={styles.chip}>{current.tipo.nombre}</Text> : null}
+              {current.estadoLiga ? <Text style={[styles.chip, styles.statusChip]}>{current.estadoLiga.nombre}</Text> : null}
+              <Text style={styles.chip}>Hasta {current.maxEquipos} equipos</Text>
+            </View>
+
+            <View style={styles.row}>
+              <MaterialIcons name="calendar-today" size={16} color={Palette.cyan} />
+              <Text numberOfLines={2} style={styles.detail}>
+                {scheduleText || (courts.length > 1 ? `${courts.length} canchas · consulta los horarios en la liga` : "Horario por confirmar")}
+              </Text>
+            </View>
+            <View style={styles.row}>
+              <MaterialIcons name="sports" size={16} color={Palette.textMuted} />
+              <Text style={styles.secondary}>Arbitraje</Text>
+              <Text style={styles.fee}>${current.arbitraje}</Text>
+            </View>
+          </>
+        ) : <Text style={styles.secondary}>Sin divisiones publicadas</Text>}
+
+        <View style={styles.actions}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Ver liga ${league.nombre}`} onPress={openLeague} style={styles.primaryAction}
+            onPressIn={() => setCardPressed(true)} onPressOut={() => setCardPressed(false)}>
+            <Text style={styles.primaryActionText}>Ver liga</Text>
+            <MaterialIcons name="arrow-forward" size={17} color={Palette.onAccent} />
+          </TouchableOpacity>
+          {address ? (
+            <TouchableOpacity
+              accessibilityRole="link" accessibilityLabel={`Cómo llegar a ${league.nombre}`}
+              onPress={() => Linking.openURL(googleMapsUrl(league.ubicacion, address))} style={styles.mapsAction}
+            >
+              <MaterialIcons name="directions" size={18} color={Palette.cyan} />
+              <Text style={styles.mapsActionText}>Cómo llegar</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
 
-      <View style={{ backgroundColor: Palette.surface, borderBottomLeftRadius: Radius.lg, borderBottomRightRadius: Radius.lg, padding: Pad.base, gap: Gap.md }}>
-        {l.divisiones && l.divisiones.length > 0 ? (
-          <>
-            <Text style={{ fontSize: 11, color: Palette.textMuted, fontFamily: Fonts.sans, textTransform: "uppercase", letterSpacing: 0.5 }}>Divisiones</Text>
-            <View style={{ position: "relative", zIndex: 10 }}>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={(e) => { e.stopPropagation(); setPickerOpen((prev) => !prev) }}
-                style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.borderActive, paddingHorizontal: Pad.base, paddingVertical: Pad.md }}
-              >
-                <Text numberOfLines={1} style={{ color: Palette.text, fontSize: 15, fontFamily: Fonts.medium, flex: 1 }}>{current ? divisionLabel(current) : "Seleccionar"}</Text>
-                <MaterialIcons name={pickerOpen ? "expand-less" : "expand-more"} size={22} color={Palette.cyan} />
+      {hasMultipleDivisions ? (
+        <AppBottomSheetModal visible={pickerOpen} onClose={() => setPickerOpen(false)} title="Elige una división">
+          <Text style={styles.secondary}>{league.nombre}</Text>
+          {divisions.map((division) => {
+            const selected = current?.id === division.id
+            return (
+              <TouchableOpacity key={division.id} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+                onPress={() => { setSelectedDivision(division.id); setPickerOpen(false) }}
+                style={[styles.divisionOption, selected && styles.selectedOption]}>
+                <View style={{ flex: 1, gap: Gap.micro }}>
+                  <Text style={styles.divisionName}>{divisionLabel(division)}</Text>
+                  {division.tipo ? <Text style={styles.secondary}>{division.tipo.nombre}</Text> : null}
+                </View>
+                <MaterialIcons name={selected ? "radio-button-checked" : "radio-button-unchecked"} size={22} color={selected ? Palette.cyan : Palette.textMuted} />
               </TouchableOpacity>
-
-              {pickerOpen ? (
-                <View style={{ position: "absolute", top: "100%", left: 0, right: 0, marginTop: Gap.sm, backgroundColor: Palette.dark, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, overflow: "hidden", elevation: 8, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 }}>
-                  {l.divisiones.map((d) => (
-                    <TouchableOpacity
-                      key={d.id}
-                      activeOpacity={0.7}
-                      onPress={(e) => { e.stopPropagation(); selectDivision(d.id) }}
-                      style={{ paddingHorizontal: Pad.base, paddingVertical: Pad.lg, backgroundColor: current?.id === d.id ? Palette.cyan10 : "transparent" }}
-                    >
-                      <Text numberOfLines={1} style={{ color: current?.id === d.id ? Palette.cyan : Palette.text, fontSize: 14, fontFamily: current?.id === d.id ? Fonts.semiBold : Fonts.medium }}>{divisionLabel(d)}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              ) : null}
-            </View>
-
-            {current ? (
-              <>
-                {/* La categoría no se pierde: sigue en el desplegable de divisiones, arriba. */}
-                <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-                  {current.tipo ? (
-                    <View style={{ width: "50%", paddingVertical: Pad.sm, paddingRight: Pad.sm }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}>
-                        <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>
-                          <MaterialIcons name="sports-soccer" size={14} color={Palette.cyan} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 10, color: Palette.textMuted, fontFamily: Fonts.sans, textTransform: "uppercase", letterSpacing: 0.5 }}>Tipo</Text>
-                          <Text numberOfLines={1} style={{ fontSize: 14, color: Palette.text, fontFamily: Fonts.semiBold }}>{current.tipo.nombre}</Text>
-                        </View>
-                      </View>
-                    </View>
-                  ) : null}
-                  {current.tipoCompetencia ? (
-                    <View style={{ width: "50%", paddingVertical: Pad.sm, paddingLeft: Pad.sm }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}>
-                        <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>
-                          <MaterialIcons name="emoji-events" size={14} color={Palette.cyan} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 10, color: Palette.textMuted, fontFamily: Fonts.sans, textTransform: "uppercase", letterSpacing: 0.5 }}>Competencia</Text>
-                          <Text numberOfLines={1} style={{ fontSize: 14, color: Palette.text, fontFamily: Fonts.semiBold }}>{current.tipoCompetencia.nombre}</Text>
-                        </View>
-                      </View>
-                    </View>
-                  ) : null}
-                  <View style={{ width: "50%", paddingVertical: Pad.sm, paddingRight: Pad.sm }}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}>
-                      <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>
-                        <MaterialIcons name="groups" size={14} color={Palette.cyan} />
-                      </View>
-                      <View>
-                        <Text style={{ fontSize: 10, color: Palette.textMuted, fontFamily: Fonts.sans, textTransform: "uppercase", letterSpacing: 0.5 }}>Equipos</Text>
-                        <Text style={{ fontSize: 14, color: Palette.text, fontFamily: Fonts.semiBold }}>{current.maxEquipos}</Text>
-                      </View>
-                    </View>
-                  </View>
-                  <View style={{ width: "50%", paddingVertical: Pad.sm, paddingLeft: Pad.sm }}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}>
-                      <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>
-                        <MaterialIcons name="attach-money" size={14} color={Palette.cyan} />
-                      </View>
-                      <View>
-                        <Text style={{ fontSize: 10, color: Palette.textMuted, fontFamily: Fonts.sans, textTransform: "uppercase", letterSpacing: 0.5 }}>Arbitraje</Text>
-                        <Text style={{ fontSize: 14, color: Palette.text, fontFamily: Fonts.semiBold }}>${current.arbitraje}</Text>
-                      </View>
-                    </View>
-                  </View>
-                </View>
-
-                <CourtSchedulePicker lines={porCancha} selectedId={selectedCancha} onSelect={setSelectedCancha} />
-
-                <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-                  <View style={{ width: "50%", paddingVertical: Pad.sm, paddingRight: Pad.sm }}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}>
-                      <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>
-                        <MaterialIcons name="calendar-today" size={14} color={Palette.cyan} />
-                      </View>
-                      <View>
-                        <Text style={{ fontSize: 10, color: Palette.textMuted, fontFamily: Fonts.sans, textTransform: "uppercase", letterSpacing: 0.5 }}>Días</Text>
-                        <Text style={{ fontSize: 14, color: Palette.text, fontFamily: Fonts.semiBold }}>{horario.diasPartido ? formatDiasCortos(horario.diasPartido) : "-"}</Text>
-                      </View>
-                    </View>
-                  </View>
-                  <View style={{ width: "50%", paddingVertical: Pad.sm, paddingLeft: Pad.sm }}>
-                    {ranges.length > 1 ? (
-                      <TouchableOpacity
-                        activeOpacity={0.7}
-                        onPress={(e) => { e.stopPropagation(); rangePickerRef.current?.present() }}
-                        style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}
-                      >
-                        <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>
-                          <MaterialIcons name="access-time" size={14} color={Palette.cyan} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 10, color: Palette.textMuted, fontFamily: Fonts.sans, textTransform: "uppercase", letterSpacing: 0.5 }}>Horario</Text>
-                          <Text style={{ fontSize: 14, color: Palette.text, fontFamily: Fonts.semiBold }} numberOfLines={1}>{horario.horarioPartido ?? "-"}</Text>
-                        </View>
-                        <MaterialIcons name="info-outline" size={18} color={Palette.textMuted} />
-                      </TouchableOpacity>
-                    ) : (
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}>
-                        <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>
-                          <MaterialIcons name="access-time" size={14} color={Palette.cyan} />
-                        </View>
-                        <View>
-                          <Text style={{ fontSize: 10, color: Palette.textMuted, fontFamily: Fonts.sans, textTransform: "uppercase", letterSpacing: 0.5 }}>Horario</Text>
-                          <Text style={{ fontSize: 14, color: Palette.text, fontFamily: Fonts.semiBold }}>{horario.horarioPartido ?? "-"}</Text>
-                        </View>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              </>
-            ) : null}
-          </>
-        ) : (
-          <Text style={{ color: Palette.textSecondary, fontSize: 13, fontFamily: Fonts.sans }}>Sin divisiones</Text>
-        )}
-        {ubicacionTexto ? (
-          <TouchableOpacity
-            onPress={(e) => { e.stopPropagation(); Linking.openURL(`https://maps.google.com/maps?q=${encodeURIComponent(ubicacionTexto)}`) }}
-            style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm, paddingTop: Pad.sm, borderTopWidth: 1, borderTopColor: Palette.border }}
-          >
-            <MaterialIcons name="location-on" size={16} color={Palette.cyan} />
-            <Text style={{ color: Palette.textMuted, fontSize: 13, fontFamily: Fonts.sans, flex: 1 }} numberOfLines={1}>
-              {distanceText ? <Text style={{ color: Palette.success, fontFamily: Fonts.semiBold }}>{distanceText} - </Text> : null}
-              {ubicacionTexto}
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-
-      <BottomSheetModal
-          ref={rangePickerRef}
-          snapPoints={snapPoints}
-          enablePanDownToClose
-          backdropComponent={renderBackdrop}
-          handleIndicatorStyle={{ backgroundColor: Palette.borderActive, width: 40, height: 4 }}
-          backgroundStyle={{ backgroundColor: Palette.dark, borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, borderWidth: 1, borderColor: Palette.border }}
-        >
-          <BottomSheetView style={{ padding: Pad.xl, paddingBottom: insets.bottom + Pad.xl, gap: Gap.sm }}>
-            <Text style={{ color: Palette.text, fontSize: 18, fontFamily: Fonts.display }}>Horarios disponibles</Text>
-            {ranges.map((r, i) => (
-              <View
-                key={i}
-                style={{ flexDirection: "row", alignItems: "center", gap: Gap.md, paddingVertical: Pad.md, paddingHorizontal: Pad.base, backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border }}
-              >
-                <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>
-                  <MaterialIcons name="access-time" size={14} color={Palette.cyan} />
-                </View>
-                <Text style={{ color: Palette.text, fontSize: 15, fontFamily: Fonts.semiBold }}>{r.start} - {r.end}</Text>
-              </View>
-            ))}
-            <TouchableOpacity onPress={() => rangePickerRef.current?.dismiss()} style={{ marginTop: Gap.sm, paddingVertical: Pad.md, borderRadius: Radius.md, backgroundColor: Palette.cyan, alignItems: "center" }}>
-              <Text style={{ color: Palette.black, fontSize: 15, fontFamily: Fonts.semiBold }}>Cerrar</Text>
-            </TouchableOpacity>
-          </BottomSheetView>
-        </BottomSheetModal>
-    </TouchableOpacity>
+            )
+          })}
+        </AppBottomSheetModal>
+      ) : null}
+    </View>
   )
 }
+
+const createStyles = (Palette: ThemePalette) => StyleSheet.create({
+  card: { backgroundColor: Palette.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Palette.cardBorder },
+  cardPressed: { borderColor: Palette.cyan },
+  cover: { borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, overflow: "hidden" },
+  image: { width: "100%", height: 124 },
+  identity: { position: "absolute", bottom: Pad.md, left: Pad.base, right: 60, flexDirection: "row", alignItems: "center", gap: Gap.md },
+  title: { color: Palette.onImage, fontSize: 18, fontFamily: Fonts.displayBold },
+  coverCaption: { color: Palette.imageMuted, fontSize: 11, fontFamily: Fonts.medium, marginTop: 3 },
+  favorite: { position: "absolute", top: Pad.sm, right: Pad.sm, width: 44, height: 44, borderRadius: Radius.full, backgroundColor: Palette.imageBadge, alignItems: "center", justifyContent: "center" },
+  body: { padding: Pad.base, gap: Gap.md },
+  row: { flexDirection: "row", alignItems: "center", gap: Gap.sm },
+  address: { flex: 1, color: Palette.textMuted, fontSize: 12, fontFamily: Fonts.sans },
+  distance: { color: Palette.success, fontSize: 12, fontFamily: Fonts.semiBold },
+  divisionSelector: { flexDirection: "row", alignItems: "center", gap: Gap.sm, minHeight: 44, paddingHorizontal: Pad.md, borderRadius: Radius.md, backgroundColor: Palette.surfaceLight, borderWidth: 1, borderColor: Palette.border },
+  divisionName: { flexShrink: 1, color: Palette.text, fontSize: 14, fontFamily: Fonts.semiBold },
+  moreDivisions: { marginLeft: "auto", color: Palette.cyan, fontSize: 12, fontFamily: Fonts.semiBold },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: Gap.sm },
+  chip: { overflow: "hidden", borderRadius: Radius.sm, paddingHorizontal: Pad.sm, paddingVertical: 4, backgroundColor: Palette.surfaceLight, color: Palette.textSecondary, fontSize: 11, fontFamily: Fonts.medium },
+  statusChip: { backgroundColor: Palette.cyan10, color: Palette.cyan },
+  detail: { flex: 1, color: Palette.text, fontSize: 13, fontFamily: Fonts.medium },
+  secondary: { color: Palette.textMuted, fontSize: 12, fontFamily: Fonts.sans },
+  fee: { color: Palette.text, fontSize: 13, fontFamily: Fonts.semiBold },
+  actions: { flexDirection: "row", alignItems: "center", gap: Gap.sm, paddingTop: Pad.md, borderTopWidth: 1, borderTopColor: Palette.border },
+  primaryAction: { flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Gap.sm, backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingHorizontal: Pad.md },
+  primaryActionText: { color: Palette.onAccent, fontSize: 13, fontFamily: Fonts.semiBold },
+  mapsAction: { flex: 1, minHeight: 44, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: Gap.sm },
+  mapsActionText: { flexShrink: 1, color: Palette.cyan, fontSize: 13, fontFamily: Fonts.semiBold },
+  divisionOption: { flexDirection: "row", alignItems: "center", gap: Gap.md, padding: Pad.base, minHeight: 64, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, backgroundColor: Palette.surface },
+  selectedOption: { borderColor: Palette.cyan, backgroundColor: Palette.cyan10 },
+})

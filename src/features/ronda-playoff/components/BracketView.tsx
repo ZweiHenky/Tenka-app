@@ -1,7 +1,7 @@
 import { useMemo } from "react"
 import { View, Text, ScrollView } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Gap, usePalette, Fonts } from "@/constants/theme"
 import { ladoGanador } from "@/features/division/utils/campeon"
 
 export interface BracketMatchData {
@@ -51,6 +51,7 @@ function getCenterY(roundIndex: number, matchIndex: number): number {
 }
 
 export default function BracketView({ rounds }: Props) {
+  const Palette = usePalette()
   const firstCount = rounds[0]?.matches.length ?? 0
 
   const totalWidth = PAD_L + rounds.length * MATCH_W + (rounds.length - 1) * GAP_H + PAD_R
@@ -83,7 +84,7 @@ export default function BracketView({ rounds }: Props) {
       }
     }
     return els
-  }, [rounds])
+  }, [rounds, Palette.cyan])
 
   if (rounds.length === 0) return null
 

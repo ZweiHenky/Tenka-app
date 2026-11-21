@@ -1,5 +1,5 @@
 import { Text, View } from "react-native"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import LogoImage from "@/shared/components/LogoImage"
 
 interface Props {
@@ -13,6 +13,7 @@ interface Props {
 }
 
 export default function DivisionTeamInfoCard({ team, division }: Props) {
+  const Palette = usePalette()
   return (
     <View style={{ backgroundColor: Palette.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Palette.border, padding: Pad.md, gap: Gap.md }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}>

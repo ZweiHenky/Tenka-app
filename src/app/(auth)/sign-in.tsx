@@ -1,14 +1,18 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { View, Text, TouchableOpacity, ActivityIndicator, Image } from "react-native"
 import { router } from "expo-router"
-import { Palette } from "@/constants/theme"
-import { styles } from "@/features/auth/screens/SignIn.styles"
+import { usePalette } from "@/constants/theme"
+import { createSignInStyles } from "@/features/auth/screens/SignIn.styles"
 import { authClient } from "@/infrastructure/auth/client"
 import { getAuthErrorMessage } from "@/infrastructure/auth/errors"
 import { useToast } from "@/shared/components/Toast"
 import ErrorState from "@/shared/components/ErrorState"
+import { Ionicons } from "@expo/vector-icons"
+import GoogleLogo from "@/features/auth/components/google-logo"
 
 export default function SignInScreen() {
+  const Palette = usePalette()
+  const styles = useMemo(() => createSignInStyles(Palette), [Palette])
   const [isSigningIn, setIsSigningIn] = useState(false)
   const { data: session, error: sessionError, isPending, refetch: refetchSession } = authClient.useSession()
   const toast = useToast()
@@ -87,23 +91,28 @@ export default function SignInScreen() {
       </View>
 
       <View style={styles.buttons}>
-        <TouchableOpacity onPress={handleGoogle} style={styles.primaryButton} activeOpacity={0.85} disabled={isSigningIn}>
-          {isSigningIn ? (
-            <ActivityIndicator color={Palette.black} size="small" />
-          ) : (
-            <Text style={{ fontSize: 16, color: Palette.black, fontWeight: "700" }}>G</Text>
-          )}
-          <Text style={styles.primaryButtonText}>Continuar con Google</Text>
-        </TouchableOpacity>
+        <Text style={styles.signInLabel}>Inicia sesión</Text>
+        <View style={styles.providerRow}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Continuar con Google" accessibilityState={{ disabled: isSigningIn, busy: isSigningIn }} onPress={handleGoogle} style={[styles.providerButton, isSigningIn && { opacity: 0.6 }]} activeOpacity={0.65} disabled={isSigningIn}>
+            {isSigningIn ? (
+              <ActivityIndicator color={Palette.cyan} size="small" />
+            ) : (
+              <View style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}>
+                <GoogleLogo size={28} />
+              </View>
+            )}
+          </TouchableOpacity>
 
-        <TouchableOpacity onPress={handleApple} style={styles.secondaryButton} activeOpacity={0.85} disabled={isSigningIn}>
-          {isSigningIn ? (
-            <ActivityIndicator color={Palette.text} size="small" />
-          ) : (
-            <Text style={{ fontSize: 16, color: Palette.text, fontWeight: "700" }}>A</Text>
-          )}
-          <Text style={styles.secondaryButtonText}>Continuar con Apple</Text>
-        </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Continuar con Apple" accessibilityState={{ disabled: isSigningIn, busy: isSigningIn }} onPress={handleApple} style={[styles.providerButton, isSigningIn && { opacity: 0.6 }]} activeOpacity={0.65} disabled={isSigningIn}>
+            {isSigningIn ? (
+              <ActivityIndicator color={Palette.text} size="small" />
+            ) : (
+              <View style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}>
+                <Ionicons name="logo-apple" size={28} color={Palette.text} accessible={false} />
+              </View>
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.footer}>

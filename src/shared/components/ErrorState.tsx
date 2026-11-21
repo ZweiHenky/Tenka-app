@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 
 interface Props {
   message?: string
@@ -9,6 +9,7 @@ interface Props {
 }
 
 export default function ErrorState({ message = "Ocurrió un error al cargar los datos", onRetry, fullScreen = false }: Props) {
+  const Palette = usePalette()
   const content = (
     <View style={{ alignItems: "center", gap: Gap.md, paddingHorizontal: Pad.xl }}>
       <MaterialIcons name="error-outline" size={48} color={Palette.danger} />
@@ -24,7 +25,7 @@ export default function ErrorState({ message = "Ocurrió un error al cargar los 
             paddingHorizontal: Pad.lg,
           }}
         >
-          <Text style={{ color: Palette.black, fontFamily: Fonts.semiBold, fontSize: 14 }}>Reintentar</Text>
+          <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold, fontSize: 14 }}>Reintentar</Text>
         </TouchableOpacity>
       ) : null}
     </View>

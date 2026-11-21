@@ -3,7 +3,7 @@ import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from "reac
 import { useToast } from "@/shared/components/Toast"
 import { useUpdateTeamSaldo } from "@/features/division-equipo/hooks/useDivisionEquipo"
 import { isValidSaldoInput, normalizeSaldoInput } from "@/features/division/utils/teamSaldo"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 
 interface TeamSaldoItem {
   id: string
@@ -18,6 +18,7 @@ interface Props {
 }
 
 export default function TeamSaldoEditor({ divisionId, team, onClose }: Props) {
+  const Palette = usePalette()
   const toast = useToast()
   const updateSaldo = useUpdateTeamSaldo()
   const [value, setValue] = useState(team.saldoPendiente ?? "0")
@@ -88,7 +89,7 @@ export default function TeamSaldoEditor({ divisionId, team, onClose }: Props) {
           onPress={handleSave}
           style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: Pad.md, borderRadius: Radius.md, backgroundColor: Palette.cyan, opacity: pending ? 0.6 : 1 }}
         >
-          {pending ? <ActivityIndicator color={Palette.black} /> : <Text style={{ color: Palette.black, fontFamily: Fonts.semiBold }}>Guardar</Text>}
+          {pending ? <ActivityIndicator color={Palette.onAccent} /> : <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold }}>Guardar</Text>}
         </TouchableOpacity>
       </View>
     </View>

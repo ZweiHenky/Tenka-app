@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { ActivityIndicator, Image, Text, TouchableOpacity, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Palette, Fonts, Gap, Pad, Radius } from "@/constants/theme"
+import { usePalette, Fonts, Gap, Pad, Radius } from "@/constants/theme"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import LogoImage from "@/shared/components/LogoImage"
 import type { GoleadorRow } from "@/features/goleador/api/goleadores"
@@ -27,6 +27,7 @@ interface Props {
 type Paso = "equipo" | "goleo"
 
 function ChipSugerido() {
+  const Palette = usePalette()
   return (
     <View style={{ backgroundColor: Palette.warning10, borderRadius: Radius.full, paddingHorizontal: Pad.sm, paddingVertical: Pad.micro }}>
       <Text style={{ color: Palette.warning, fontSize: 10, fontFamily: Fonts.semiBold, textTransform: "uppercase", letterSpacing: 0.5 }}>Sugerido</Text>
@@ -35,6 +36,7 @@ function ChipSugerido() {
 }
 
 export default function CampeonSelectorModal({ visible, onClose, equipos, rondas, goleadores, goleadoresLoading, isPending, onSelect }: Props) {
+  const Palette = usePalette()
   const [paso, setPaso] = useState<Paso>("equipo")
   const [equipoId, setEquipoId] = useState<string | null>(null)
 

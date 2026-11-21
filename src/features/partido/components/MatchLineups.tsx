@@ -1,5 +1,5 @@
 import { Text, TouchableOpacity, View } from "react-native"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import type { PartidoParticipacion } from "../scoring"
 
 interface Props {
@@ -10,6 +10,7 @@ interface Props {
 }
 
 function LineupColumn({ title, side, participations, onPlayerPress }: { title: string; side: "LOCAL" | "VISITANTE"; participations: PartidoParticipacion[]; onPlayerPress: (id: string) => void }) {
+  const Palette = usePalette()
   const players = participations.filter((item) => item.ladoMarcador === side).sort((a, b) => (a.dorsal ?? 999) - (b.dorsal ?? 999) || (a.jugadorNombre ?? "").localeCompare(b.jugadorNombre ?? ""))
   return (
     <View style={{ flex: 1, gap: Gap.sm }}>
@@ -26,6 +27,7 @@ function LineupColumn({ title, side, participations, onPlayerPress }: { title: s
 }
 
 export default function MatchLineups(props: Props) {
+  const Palette = usePalette()
   return (
     <View style={{ backgroundColor: Palette.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Palette.border, padding: Pad.base, gap: Gap.md }}>
       <Text style={{ color: Palette.text, fontSize: 16, fontFamily: Fonts.display }}>Alineaciones</Text>

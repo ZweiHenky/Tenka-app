@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { billingKeys } from "./queryKeys"
 import {
   useAbandonBillingCheckout,
+  useActiveBillingCheckout,
   useBillingCatalog,
   useBillingOperationalControl,
   useBillingState,
@@ -25,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   getCatalog: vi.fn(),
   getOperationalControl: vi.fn(),
   getState: vi.fn(),
+  getActiveCheckout: vi.fn(),
   reportCheckoutOutcome: vi.fn(),
   sync: vi.fn(),
   updateOperationalControl: vi.fn(),
@@ -62,6 +64,46 @@ describe("billing hooks", () => {
     await waitFor(() => expect(result.current.data).toEqual(state))
     expect(client.getQueryData(billingKeys.state("user-1"))).toEqual(state)
     expect(client.getQueryData(billingKeys.state("user-2"))).toBeUndefined()
+  })
+
+  it.each(["CANCELED", "VERIFIED"] as const)("refreshes authoritative account/selection once after a worker closes checkout as %s", async (terminal) => {
+    const initial = { role: "LIGA", effectiveAccess: "MIGRATION", effectiveCapacity: 2 }
+    const authoritative = { ...initial, effectiveAccess: terminal === "VERIFIED" ? "PAID" : "MIGRATION" }
+    mocks.getState.mockResolvedValueOnce(initial).mockResolvedValue(authoritative)
+    mocks.getActiveCheckout.mockResolvedValueOnce({ id: "attempt-1", status: terminal === "CANCELED" ? "CANCEL_REPORTED" : "VERIFICATION_PENDING" })
+      .mockResolvedValue(null)
+    const { client, wrapper } = setup()
+    client.setQueryData(billingKeys.purchaseSelection("user-1"), { status: "LOCKED" })
+    const { result, rerender } = renderHook(() => ({
+      state: useBillingState("user-1"), checkout: useActiveBillingCheckout("user-1", "LIGA"),
+    }), { wrapper })
+    await waitFor(() => expect(result.current.checkout.data?.id).toBe("attempt-1"))
+    await waitFor(() => expect(result.current.state.data?.effectiveAccess).toBe("MIGRATION"))
+    await act(async () => { await result.current.checkout.refetch() })
+    await waitFor(() => expect(mocks.getState).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.state.data?.effectiveAccess).toBe(authoritative.effectiveAccess))
+    expect(client.getQueryState(billingKeys.purchaseSelection("user-1"))?.isInvalidated).toBe(true)
+    rerender()
+    await act(async () => { await Promise.resolve() })
+    expect(mocks.getActiveCheckout).toHaveBeenCalledTimes(2)
+    expect(mocks.getState).toHaveBeenCalledTimes(2)
+    client.clear()
+  })
+
+  it("refreshes a cached migration title when checkout already verified before the screen mounted", async () => {
+    mocks.getState.mockResolvedValue({ role: "LIGA", effectiveAccess: "PAID", effectiveCapacity: 2 })
+    mocks.getActiveCheckout.mockResolvedValue(null)
+    const { client, wrapper } = setup()
+    client.setQueryData(billingKeys.state("user-1"), { role: "LIGA", effectiveAccess: "MIGRATION", effectiveCapacity: 2 })
+    const { result, rerender } = renderHook(() => ({
+      state: useBillingState("user-1"), checkout: useActiveBillingCheckout("user-1", "LIGA"),
+    }), { wrapper })
+    await waitFor(() => expect(result.current.state.data?.effectiveAccess).toBe("PAID"))
+    rerender()
+    await act(async () => { await Promise.resolve() })
+    expect(mocks.getState).toHaveBeenCalledTimes(1)
+    expect(mocks.getActiveCheckout).toHaveBeenCalledTimes(1)
+    client.clear()
   })
 
   it.each(["CAPITAN", "ADMINISTRADOR"] as const)("does not request the catalog for %s", (role) => {

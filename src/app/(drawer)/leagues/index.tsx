@@ -5,7 +5,7 @@ import { MaterialIcons } from "@expo/vector-icons"
 import { useTourGuide } from "@wrack/react-native-tour-guide"
 import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import { api } from "@/infrastructure/api/client"
 import { useUserLeagues, useDeleteLeague } from "@/features/league/hooks/useLeagues"
 import { authClient } from "@/infrastructure/auth/client"
@@ -29,6 +29,7 @@ import AccountQuotaStatus from "@/features/users/components/AccountQuotaStatus"
 import { useQueryClient } from "@tanstack/react-query"
 
 export default function LeaguesScreen() {
+  const Palette = usePalette()
   const toast = useToast()
   const guard = useNavGuard()
   const { data: session, refetch: refetchSession } = authClient.useSession()
@@ -86,7 +87,7 @@ export default function LeaguesScreen() {
                 tooltipPosition: "bottom",
               },
             ],
-            tourConfig({ tourId: "league-create-v1", insets })
+            tourConfig({ palette: Palette, tourId: "league-create-v1", insets })
           )
         }, 600)
       }
@@ -119,6 +120,7 @@ export default function LeaguesScreen() {
               },
             ],
             tourConfig({
+              palette: Palette,
               tourId: "league-management-v1",
               insets,
               getCurrentScrollOffset: () => scrollOffsetRef.current,
@@ -132,7 +134,7 @@ export default function LeaguesScreen() {
       if (createTimerRef.current) clearTimeout(createTimerRef.current)
       if (manageTimerRef.current) clearTimeout(manageTimerRef.current)
     }
-  }, [isFocused, isLoading, error, leagues.length, startTour, endTour, insets, blocked, firstCardReady, canCreate])
+  }, [isFocused, isLoading, error, leagues.length, startTour, endTour, insets, blocked, firstCardReady, canCreate, Palette])
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true)
@@ -196,7 +198,7 @@ export default function LeaguesScreen() {
       <View style={{ flex: 1, backgroundColor: Palette.black }}>
         <CustomHeader
           title="Ligas"
-          rightActions={canCreate ? [{ icon: "add", onPress: openCreate, bg: Palette.cyan, color: Palette.black, ref: createBtnRef }] : []}
+          rightActions={canCreate ? [{ icon: "add", onPress: openCreate, bg: Palette.cyan, color: Palette.onAccent, ref: createBtnRef }] : []}
         />
         <LoadingScreen />
       </View>
@@ -208,7 +210,7 @@ export default function LeaguesScreen() {
       <View style={{ flex: 1, backgroundColor: Palette.black }}>
         <CustomHeader
           title="Ligas"
-          rightActions={canCreate ? [{ icon: "add", onPress: openCreate, bg: Palette.cyan, color: Palette.black, ref: createBtnRef }] : []}
+          rightActions={canCreate ? [{ icon: "add", onPress: openCreate, bg: Palette.cyan, color: Palette.onAccent, ref: createBtnRef }] : []}
         />
         <PullToRefresh scrollRef={scrollRef} onScroll={(e) => { scrollOffsetRef.current = e.nativeEvent.contentOffset.y }} onRefresh={handleRefresh} refreshing={refreshing}>
           <View style={{ paddingHorizontal: Pad.xl, paddingTop: Gap.base, paddingBottom: 48, gap: Gap.md }}>
@@ -233,9 +235,9 @@ export default function LeaguesScreen() {
                 style={{ backgroundColor: Palette.cyan, borderRadius: Radius.md, minHeight: 44, alignItems: "center", justifyContent: "center", opacity: activatingRole ? 0.6 : 1 }}
               >
                 {activatingRole ? (
-                  <ActivityIndicator color={Palette.black} />
+                  <ActivityIndicator color={Palette.onAccent} />
                 ) : (
-                  <Text style={{ color: Palette.black, fontSize: 14, fontFamily: Fonts.bold }}>Activar administración de ligas</Text>
+                  <Text style={{ color: Palette.onAccent, fontSize: 14, fontFamily: Fonts.bold }}>Activar administración de ligas</Text>
                 )}
               </TouchableOpacity>
             </View>

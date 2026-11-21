@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 
 interface JornadaItem {
   id: string
@@ -20,6 +20,7 @@ interface Props {
 }
 
 export default function JornadaListCard({ jornadas, disabled, disabledMessage, onNavigate, onDelete, children, flat }: Props) {
+  const Palette = usePalette()
   const [minimized, setMinimized] = useState(false)
 
   const header = (

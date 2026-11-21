@@ -11,7 +11,6 @@ export default function AccountLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="edit" />
       <Stack.Screen name="billing" />
-      <Stack.Screen name="operational-control" />
     </Stack></AuthGate>
   )
 }

@@ -38,6 +38,7 @@ export interface RevenueCatGateway {
   getAppUserID(): Promise<string>
   logIn(appUserId: string): Promise<unknown>
   getOfferings(): Promise<PurchasesOfferings>
+  restorePurchases?(): Promise<CustomerInfo>
   purchasePackage(aPackage: PurchasesPackage): Promise<MakePurchaseResult>
   purchasePackageChange(
     aPackage: PurchasesPackage,
@@ -153,9 +154,15 @@ export function createRevenueCatRuntime(gateway: RevenueCatGateway) {
   ): Promise<void> => {
     const operationGeneration = generation
     assertCurrent(operationGeneration, expectedAppUserId)
-    const offerings = await gateway.getOfferings()
-    assertCurrent(operationGeneration, expectedAppUserId)
-    const selectedPackage = resolveBillingPackage(offerings, selection)
+    let selectedPackage: PurchasesPackage
+    try {
+      const offerings = await gateway.getOfferings()
+      assertCurrent(operationGeneration, expectedAppUserId)
+      selectedPackage = resolveBillingPackage(offerings, selection)
+    } catch (error) {
+      if (error instanceof RevenueCatRuntimeError || error instanceof BillingPackageResolutionError) throw error
+      throw new RevenueCatRuntimeError("PRE_PURCHASE_FAILED", "RevenueCat failed before opening the store")
+    }
     await gateway.purchasePackage(selectedPackage)
     try {
       assertCurrent(operationGeneration, expectedAppUserId)
@@ -220,6 +227,13 @@ export function createRevenueCatRuntime(gateway: RevenueCatGateway) {
     getAttachedAppUserId: () => attachedAppUserId,
     getOfferings,
     purchasePackage,
+    restorePurchases: async (expectedAppUserId: string): Promise<void> => {
+      const operationGeneration = generation
+      assertCurrent(operationGeneration, expectedAppUserId)
+      if (!gateway.restorePurchases) throw new RevenueCatRuntimeError("PRE_PURCHASE_FAILED", "Restore is unavailable")
+      await gateway.restorePurchases()
+      assertCurrent(operationGeneration, expectedAppUserId)
+    },
     purchasePackageChange,
     subscribeToCustomerInfo,
   }

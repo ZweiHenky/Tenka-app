@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { BottomSheetBackdrop, BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet"
 import { useQueryClient } from "@tanstack/react-query"
 import PullToRefresh from "@/shared/components/PullToRefresh"
+import AdBanner from "@/features/ads/AdBanner"
 import LoadingScreen from "@/shared/components/LoadingScreen"
 import ErrorState from "@/shared/components/ErrorState"
 import EmptyState from "@/shared/components/EmptyState"
@@ -13,8 +14,9 @@ import { TabBar } from "@/shared/components/TabBar"
 import { useLocalSearchParams, useRouter, useIsFocused } from "expo-router"
 import { useTourGuide } from "@wrack/react-native-tour-guide"
 import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
+import { googleMapsUrl } from "@/shared/utils/maps-url"
 import { FontAwesome6, MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts, type ThemePalette } from "@/constants/theme"
 import { useLeague } from "@/features/league/hooks/useLeagues"
 import { useDivisionEquipos } from "@/features/division-equipo/hooks/useDivisionEquipo"
 import { useJornadasInfinitas } from "@/features/jornada/hooks/useJornadasInfinitas"
@@ -48,6 +50,8 @@ import { courtScheduleLines, selectedCourtSchedule } from "@/features/division/u
 import { divisionLabel } from "@/features/division/utils/division-label"
 import { env } from "@/infrastructure/config/env"
 import { publicAppLink } from "@/shared/utils/public-app-link"
+import DivisionPrizes from "@/features/division/components/DivisionPrizes"
+import { useAds } from "@/features/ads/context"
 
 function toLocalDateDisplay(dateStr: string): string {
   const [y, m, d] = dateStr.split("T")[0].split("-").map(Number)
@@ -68,7 +72,7 @@ function fmtFechaConDia(f: string): string {
   return `${d} ${meses[m - 1]} - ${dias[new Date(y, m - 1, d).getDay()]}`
 }
 
-function estadoColor(nombre?: string): string {
+function estadoColor(nombre: string | undefined, Palette: ThemePalette): string {
   switch (nombre?.toUpperCase()) {
     case "ABIERTA": return Palette.warning
     case "EN CURSO": return Palette.success
@@ -85,6 +89,8 @@ function whatsappUrl(phone: string, leagueName: string): string | null {
 }
 
 export default function PublicLeagueScreen() {
+  const { opportunity } = useAds()
+  const Palette = usePalette()
   const { id, divisionId: initialDiv, tab: initialTab } = useLocalSearchParams<{
     id: string
     divisionId?: string
@@ -419,7 +425,7 @@ export default function PublicLeagueScreen() {
                            </View>
                          ) : p.estado === "EN_JUEGO" ? (
                            <View style={{ backgroundColor: Palette.success, borderRadius: Radius.sm, paddingHorizontal: 6, paddingVertical: 3 }}>
-                             <Text style={{ fontSize: 9, fontFamily: Fonts.semiBold, color: Palette.black }}>EN VIVO</Text>
+                              <Text style={{ fontSize: 9, fontFamily: Fonts.semiBold, color: Palette.onAccent }}>EN VIVO</Text>
                            </View>
                          ) : p.estado === "SUSPENDIDO" ? (
                            <View style={{ backgroundColor: Palette.danger, borderRadius: Radius.sm, paddingHorizontal: 6, paddingVertical: 3 }}>
@@ -444,13 +450,13 @@ export default function PublicLeagueScreen() {
         </View>
       </View>
     )
-  }, [leagueTimeZone, openRoute, rondaMap])
+  }, [leagueTimeZone, openRoute, rondaMap, Palette])
 
   const direccionContent = ubicacionNombre ? (
     <View style={{ gap: Gap.md }}>
       <Text style={{ fontSize: 11, color: Palette.textMuted, fontFamily: Fonts.sans, textTransform: "uppercase", letterSpacing: 0.5 }}>Dirección</Text>
       <TouchableOpacity
-        onPress={() => Linking.openURL(`https://maps.google.com/maps?q=${encodeURIComponent(ubicacionNombre)}`)}
+        onPress={() => Linking.openURL(googleMapsUrl(league?.ubicacion, ubicacionNombre))}
         style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm, backgroundColor: Palette.surface, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, padding: Pad.base }}
       >
         <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>
@@ -517,6 +523,7 @@ export default function PublicLeagueScreen() {
       </View>
 
       <CourtSchedulePicker lines={porCancha} selectedId={selectedCancha} onSelect={setSelectedCancha} />
+
 
       <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
         <View style={{ width: "50%", paddingVertical: Pad.sm, paddingRight: Pad.sm }}>
@@ -587,8 +594,8 @@ export default function PublicLeagueScreen() {
         <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, padding: Pad.base, justifyContent: "flex-end" }}>
           {currentDivision?.estadoLiga ? (
             <View style={{ position: "absolute", top: 12, left: 0 }}>
-              <View style={{ backgroundColor: estadoColor(currentDivision.estadoLiga.nombre), paddingHorizontal: 14, paddingVertical: 5, borderTopRightRadius: 6, borderBottomRightRadius: 6, elevation: 4, shadowColor: "#000", shadowOffset: { width: 1, height: 1 }, shadowOpacity: 0.3, shadowRadius: 2 }}>
-                <Text style={{ fontSize: 11, fontFamily: Fonts.semiBold, color: Palette.black }}>{currentDivision.estadoLiga.nombre}</Text>
+              <View style={{ backgroundColor: estadoColor(currentDivision.estadoLiga.nombre, Palette), paddingHorizontal: 14, paddingVertical: 5, borderTopRightRadius: 6, borderBottomRightRadius: 6, elevation: 4, shadowColor: "#000", shadowOffset: { width: 1, height: 1 }, shadowOpacity: 0.3, shadowRadius: 2 }}>
+                <Text style={{ fontSize: 11, fontFamily: Fonts.semiBold, color: Palette.onAccent }}>{currentDivision.estadoLiga.nombre}</Text>
               </View>
               <View style={{ width: 0, height: 0, borderLeftWidth: 8, borderLeftColor: "transparent", borderTopWidth: 6, borderTopColor: "rgba(0,0,0,0.2)" }} />
             </View>
@@ -604,9 +611,9 @@ export default function PublicLeagueScreen() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.base }}>
             <LogoImage uri={league?.logo} size={48} ring={Palette.cyan} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: Palette.text, fontSize: 18, fontFamily: Fonts.display }}>{league?.nombre}</Text>
+              <Text style={{ color: Palette.onImage, fontSize: 18, fontFamily: Fonts.display }}>{league?.nombre}</Text>
               <View style={{ width: 80, height: 1, backgroundColor: Palette.cyan, borderRadius: 1, marginVertical: Gap.sm }} />
-              {league?.descripcion ? <Text style={{ color: Palette.textSecondary, fontSize: 12 }} numberOfLines={2}>{league.descripcion}</Text> : null}
+              {league?.descripcion ? <Text style={{ color: Palette.imageMuted, fontSize: 12 }} numberOfLines={2}>{league.descripcion}</Text> : null}
             </View>
           </View>
         </View>
@@ -653,14 +660,15 @@ export default function PublicLeagueScreen() {
               const divId = currentDivision.id
               setSubscribing(divId)
               try {
+                if (!initializeOneSignal()) throw new Error("Las notificaciones no están configuradas")
                 if (!divisionSubscribed) {
                   const granted = await ensureNotificationPermission({
                     getPermission: () => OneSignal.Notifications.getPermissionAsync(),
                     requestPermission: () => OneSignal.Notifications.requestPermission(true),
                   })
                   if (!granted) throw new Error("Activa las notificaciones del dispositivo para seguir esta división")
+                  OneSignal.User.pushSubscription.optIn()
                 }
-                if (!initializeOneSignal()) throw new Error("Las notificaciones no están configuradas")
                 const [rawOneSignalId, rawPushSubscriptionId] = await Promise.all([
                   OneSignal.User.getOnesignalId(),
                   OneSignal.User.pushSubscription.getIdAsync(),
@@ -708,14 +716,14 @@ export default function PublicLeagueScreen() {
             <MaterialIcons
               name={divisionSubscribed ? "notifications-active" : "notifications-none"}
               size={18}
-              color={divisionSubscribed ? Palette.black : Palette.textSecondary}
+              color={divisionSubscribed ? Palette.onAccent : Palette.textSecondary}
             />
             <View style={{ flexDirection: "column", alignItems: "flex-start" }}>
               <Text
                 style={{
                   fontSize: 13,
                   fontFamily: Fonts.semiBold,
-                  color: divisionSubscribed ? Palette.black : Palette.textSecondary,
+                  color: divisionSubscribed ? Palette.onAccent : Palette.textSecondary,
                 }}
               >
                 {divisionSubscribed ? "Siguiendo esta división" : "Seguir esta división"}
@@ -734,7 +742,10 @@ export default function PublicLeagueScreen() {
           <TabBar
             tabs={tabKeys.map((key) => ({ key, label: TAB_LABELS[key] }))}
             activeTab={activeTab}
-            onTabChange={(k) => setTab(k as PublicDivisionTab)}
+            onTabChange={(k) => {
+              setTab(k as PublicDivisionTab)
+              if (k !== activeTab && (k === "horario" || k === "posiciones")) void opportunity("public-tab")
+            }}
             stretch
           />
         </View>
@@ -762,8 +773,8 @@ export default function PublicLeagueScreen() {
           onPress={() => Linking.openURL(ownerWhatsappUrl)}
           style={{ backgroundColor: Palette.success, borderRadius: Radius.md, paddingVertical: Pad.md, paddingHorizontal: Pad.base, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Gap.sm }}
         >
-          <MaterialIcons name="chat" size={18} color={Palette.black} />
-          <Text style={{ color: Palette.black, fontSize: 15, fontFamily: Fonts.semiBold }}>Enviar WhatsApp</Text>
+          <MaterialIcons name="chat" size={18} color={Palette.onAccent} />
+          <Text style={{ color: Palette.onAccent, fontSize: 15, fontFamily: Fonts.semiBold }}>Enviar WhatsApp</Text>
         </TouchableOpacity>
       ) : (
         <Text style={{ color: Palette.textMuted, fontSize: 13, fontFamily: Fonts.sans, lineHeight: 18 }}>
@@ -848,6 +859,7 @@ export default function PublicLeagueScreen() {
           },
         ],
         tourConfig({
+          palette: Palette,
           tourId: "public-league-v1",
           insets,
           scrollRef: scrollViewRef,
@@ -858,7 +870,7 @@ export default function PublicLeagueScreen() {
     }
 
     initTour()
-  }, [isFocused, league, currentDivision, followReady, tabBarReady, startTour, insets])
+  }, [isFocused, league, currentDivision, followReady, tabBarReady, startTour, insets, Palette])
 
   if (isLoading) {
     return (
@@ -892,10 +904,14 @@ export default function PublicLeagueScreen() {
       <PullToRefresh scrollRef={scrollViewRef} onScroll={(e) => { scrollOffsetRef.current = e.nativeEvent.contentOffset.y }} onRefresh={handleRefresh} refreshing={refreshing}>
         <View style={{ paddingBottom: 48 }}>
           {headerContent}
+          <View style={{ marginHorizontal: Pad.base, marginBottom: Gap.lg }}>
+            <AdBanner />
+          </View>
           {activeTab === "info" ? (
             <View style={{ paddingHorizontal: Pad.base, gap: Gap.md }}>
               {direccionContent}
               {divisionInfoContent}
+              {currentDivision ? <DivisionPrizes divisionId={currentDivision.id} enabled={isFocused && activeTab === "info"} singleCard /> : null}
               {league.reglas?.length ? (
                 <TouchableOpacity
                   activeOpacity={0.8}
@@ -1037,7 +1053,7 @@ export default function PublicLeagueScreen() {
             </View>
           ))}
           <TouchableOpacity onPress={() => rangePickerRef.current?.dismiss()} style={{ marginTop: Gap.sm, paddingVertical: Pad.md, borderRadius: Radius.md, backgroundColor: Palette.cyan, alignItems: "center" }}>
-            <Text style={{ color: Palette.black, fontSize: 15, fontFamily: Fonts.semiBold }}>Cerrar</Text>
+            <Text style={{ color: Palette.onAccent, fontSize: 15, fontFamily: Fonts.semiBold }}>Cerrar</Text>
           </TouchableOpacity>
         </BottomSheetView>
       </BottomSheetModal>

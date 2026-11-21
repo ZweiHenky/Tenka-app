@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import { divisionApi } from "@/features/division/api/divisions"
 import { useDivisionEquipos } from "@/features/division-equipo/hooks/useDivisionEquipo"
 import TimeSlotCard from "@/features/division/components/TimeSlotCard"
@@ -81,6 +81,7 @@ interface Props {
 }
 
 export default function DivisionScheduleManager({ divisionId, faseLiga = true, embedded, isFocused = true, isGeneratingJornada, onGenerateJornada, scrollRef, scrollOffsetRef }: Props) {
+  const Palette = usePalette()
   const toast = useToast()
   const qc = useQueryClient()
   const internalScrollRef = useRef<any>(null)
@@ -1046,16 +1047,16 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
                     disabled={!puedeAgregarRegular}
                     style={{ flex: 1, backgroundColor: Palette.cyan, borderRadius: Radius.md, padding: Pad.md, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: Gap.sm, opacity: puedeAgregarRegular ? 1 : 0.4 }}
                   >
-                    <MaterialIcons name="sports-soccer" size={18} color={Palette.black} />
-                    <Text style={{ color: Palette.black, fontSize: 13, fontFamily: Fonts.semiBold }}>Regular</Text>
+                    <MaterialIcons name="sports-soccer" size={18} color={Palette.onAccent} />
+                    <Text style={{ color: Palette.onAccent, fontSize: 13, fontFamily: Fonts.semiBold }}>Regular</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => handleAddSlot('complemento')}
                     activeOpacity={0.7}
                     style={{ flex: 1, backgroundColor: Palette.warning, borderRadius: Radius.md, padding: Pad.md, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: Gap.sm }}
                   >
-                    <MaterialIcons name="group-add" size={18} color={Palette.black} />
-                    <Text style={{ color: Palette.black, fontSize: 13, fontFamily: Fonts.semiBold }}>Completar</Text>
+                    <MaterialIcons name="group-add" size={18} color={Palette.onAccent} />
+                    <Text style={{ color: Palette.onAccent, fontSize: 13, fontFamily: Fonts.semiBold }}>Completar</Text>
                   </TouchableOpacity>
                 </>
               ) : null}
@@ -1064,8 +1065,8 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
                 activeOpacity={0.7}
                 style={{ flex: 1, backgroundColor: Palette.success, borderRadius: Radius.md, padding: Pad.md, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: Gap.sm }}
               >
-                <MaterialIcons name="sports-kabaddi" size={18} color={Palette.black} />
-                <Text style={{ color: Palette.black, fontSize: 13, fontFamily: Fonts.semiBold }}>Amistoso</Text>
+                <MaterialIcons name="sports-kabaddi" size={18} color={Palette.onAccent} />
+                <Text style={{ color: Palette.onAccent, fontSize: 13, fontFamily: Fonts.semiBold }}>Amistoso</Text>
               </TouchableOpacity>
             </View>
           ) : null}
@@ -1157,7 +1158,7 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
             disabled={generating || isGeneratingJornada}
             style={{ backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingVertical: Pad.md, alignItems: "center", opacity: generating || isGeneratingJornada ? 0.6 : 1 }}
           >
-            <Text style={{ color: Palette.black, fontSize: 15, fontFamily: Fonts.semiBold }}>
+            <Text style={{ color: Palette.onAccent, fontSize: 15, fontFamily: Fonts.semiBold }}>
               {generating || isGeneratingJornada ? "Generando..." : "Generar jornada"}
             </Text>
           </TouchableOpacity>
@@ -1283,7 +1284,7 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
             onPress={() => { setDescansoEquipoId(divisionId!, undefined); setShowDescansoPicker(false) }}
             style={{ backgroundColor: Palette.danger, borderRadius: Radius.md, padding: Pad.md, alignItems: "center", marginBottom: Gap.sm }}
           >
-            <Text style={{ color: Palette.white, fontWeight: "600", fontSize: 14 }}>Ninguno (automático)</Text>
+            <Text style={{ color: Palette.text, fontWeight: "600", fontSize: 14 }}>Ninguno (automático)</Text>
           </TouchableOpacity>
           {assignedTeams.map((t) => (
             <TouchableOpacity
@@ -1296,7 +1297,7 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
                 marginBottom: Gap.sm,
               }}
             >
-              <Text style={{ color: schedule?.descansoEquipoId === t.id ? Palette.black : Palette.text, fontWeight: "600", fontSize: 14 }}>{t.nombre}</Text>
+              <Text style={{ color: schedule?.descansoEquipoId === t.id ? Palette.onAccent : Palette.text, fontWeight: "600", fontSize: 14 }}>{t.nombre}</Text>
             </TouchableOpacity>
           ))}
           <TouchableOpacity onPress={() => setShowDescansoPicker(false)} style={{ paddingVertical: Pad.md, alignItems: "center" }}>

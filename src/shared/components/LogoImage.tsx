@@ -1,6 +1,6 @@
 import { Image, Text, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Palette, Radius } from "@/constants/theme"
+import { Fonts, usePalette, Radius } from "@/constants/theme"
 
 const FALLBACK_LOGO = require("@/assets/ejemplos/logo.png")
 
@@ -23,12 +23,14 @@ export default function LogoImage({
   radius = Radius.full,
   ring = null,
   ringWidth = 2,
-  backgroundColor = Palette.surface,
+  backgroundColor: suppliedBackgroundColor,
   shadow = false,
   fallback = FALLBACK_LOGO,
   fallbackText = null,
   iconFallback = null,
 }: LogoImageProps) {
+  const Palette = usePalette()
+  const backgroundColor = suppliedBackgroundColor ?? Palette.surface
   const hasRing = !!ring
   const innerSize = hasRing ? size - ringWidth * 2 : size
 

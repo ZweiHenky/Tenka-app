@@ -6,7 +6,7 @@ import Purchases, {
 } from "react-native-purchases"
 import { env } from "@/infrastructure/config/env"
 import { revenueCatApiKeyForPlatform, revenueCatLogLevel } from "./revenueCatConfig"
-import { createRevenueCatRuntime, type RevenueCatGateway } from "./revenueCatRuntime"
+import { createRevenueCatRuntime, RevenueCatRuntimeError, type RevenueCatGateway } from "./revenueCatRuntime"
 import type { BillingPackageSelection } from "./revenueCatPackage"
 
 const gateway: RevenueCatGateway = {
@@ -16,6 +16,7 @@ const gateway: RevenueCatGateway = {
   getAppUserID: () => Purchases.getAppUserID(),
   logIn: (appUserId) => Purchases.logIn(appUserId),
   getOfferings: () => Purchases.getOfferings(),
+  restorePurchases: () => Purchases.restorePurchases(),
   purchasePackage: (aPackage) => Purchases.purchasePackage(aPackage),
   purchasePackageChange: (aPackage, productChangeInfo) =>
     Purchases.purchasePackage(aPackage, null, productChangeInfo),
@@ -45,6 +46,21 @@ export const revenueCatClient = {
   getAttachedAppUserId: runtime.getAttachedAppUserId,
   getOfferings: runtime.getOfferings,
   subscribeToCustomerInfo: runtime.subscribeToCustomerInfo,
+}
+
+// Only called with a durable backend attempt and its exact recognized package.
+// SDK results never determine coverage.
+export const adFreeStoreClient = {
+  async purchase(appUserId: string, selection: BillingPackageSelection) {
+    const attached = await revenueCatClient.attach(appUserId)
+    if (attached.status !== "READY") throw new RevenueCatRuntimeError("PRE_PURCHASE_FAILED", "La tienda no está disponible")
+    await runtime.purchasePackage(appUserId, selection)
+  },
+  async restore(appUserId: string) {
+    const attached = await revenueCatClient.attach(appUserId)
+    if (attached.status !== "READY") throw new RevenueCatRuntimeError("PRE_PURCHASE_FAILED", "La tienda no está disponible")
+    await runtime.restorePurchases(appUserId)
+  },
 }
 
 export class GooglePlaySandboxPurchaseError extends Error {

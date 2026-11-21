@@ -1,10 +1,10 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react"
-import { View, Text, TextInput, TouchableOpacity, Image, ActivityIndicator, BackHandler } from "react-native"
+import { View, Text, TextInput, TouchableOpacity, Image, ActivityIndicator, BackHandler, Keyboard } from "react-native"
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller"
 import { useLocalSearchParams, router, useNavigation } from "expo-router"
 import type { NavigationAction } from "expo-router/build/react-navigation"
 import * as ImagePicker from "expo-image-picker"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import { useTeam, useCreateTeam, useUpdateTeam } from "@/features/team/hooks/useTeams"
 import { uploadToCloudinary } from "@/infrastructure/cloudinary/upload"
 import { api } from "@/infrastructure/api/client"
@@ -18,6 +18,7 @@ import { authClient } from "@/infrastructure/auth/client"
 import { canCreateTeam, type UserRole } from "@/domain/interfaces/user"
 import { useAccountQuota } from "@/features/users/hooks/useAccountQuota"
 import { quotaExhaustedMessage, quotaIsExhausted } from "@/features/users/quota"
+import { useAds } from "@/features/ads/context"
 
 interface FormState {
   nombre: string
@@ -32,6 +33,8 @@ interface FormContentProps {
 }
 
 function TeamFormContent({ teamId, userId, isEdit, team }: FormContentProps) {
+  const { opportunity } = useAds()
+  const Palette = usePalette()
   const toast = useToast()
   const createTeam = useCreateTeam(userId)
   const updateTeam = useUpdateTeam(userId)
@@ -85,6 +88,9 @@ function TeamFormContent({ teamId, userId, isEdit, team }: FormContentProps) {
         toast.success("Equipo creado")
       }
       allowLeaveRef.current = true
+      setSaving(false)
+      Keyboard.dismiss()
+      await opportunity("management-success")
       router.back()
     } catch (e: any) {
       if (logoAssetId) { await api.post(`/api/media/${logoAssetId}/abandon`).catch(() => undefined) }
@@ -155,7 +161,7 @@ function TeamFormContent({ teamId, userId, isEdit, team }: FormContentProps) {
                 <View style={{ width: 48, height: 48, borderRadius: Radius.full, overflow: "hidden", backgroundColor: Palette.dark40 }}>
                   <Image source={pickedLogo?.uri ? { uri: pickedLogo.uri } : form.logo ? { uri: form.logo } : require("@/assets/ejemplos/logo.png")} style={{ width: 48, height: 48 }} resizeMode="cover" />
                 </View>
-                <Text style={{ color: Palette.white, fontSize: 14, fontFamily: Fonts.medium }}>Seleccionar imagen</Text>
+                <Text style={{ color: Palette.text, fontSize: 14, fontFamily: Fonts.medium }}>Seleccionar imagen</Text>
               </TouchableOpacity>
               <Text style={{ color: Palette.textMuted, fontSize: 11, marginTop: 4 }}>200×200px — PNG o WebP (~20-50 KB)</Text>
             </View>
@@ -168,9 +174,9 @@ function TeamFormContent({ teamId, userId, isEdit, team }: FormContentProps) {
           style={{ backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingVertical: Pad.md, alignItems: "center", opacity: saving ? 0.6 : 1 }}
         >
           {saving ? (
-            <ActivityIndicator size="small" color={Palette.black} />
+            <ActivityIndicator size="small" color={Palette.onAccent} />
           ) : (
-            <Text style={{ fontSize: 16, fontFamily: Fonts.semiBold, color: Palette.black }}>
+            <Text style={{ fontSize: 16, fontFamily: Fonts.semiBold, color: Palette.onAccent }}>
               {isEdit ? "Guardar cambios" : "Crear equipo"}
             </Text>
           )}
@@ -203,6 +209,7 @@ function TeamFormContent({ teamId, userId, isEdit, team }: FormContentProps) {
 }
 
 export default function TeamFormScreen() {
+  const Palette = usePalette()
   const raw = useLocalSearchParams<{ teamId?: string }>()
   const teamId = Array.isArray(raw.teamId) ? raw.teamId[0] : raw.teamId
   const isEdit = Boolean(teamId)

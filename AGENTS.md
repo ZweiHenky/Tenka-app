@@ -1,5 +1,17 @@
 ## Package manager
 
+## Política comercial vigente (2026-11-09)
+
+Implementado: solo Gratis (1 liga, hasta 3 divisiones, con anuncios) y Plan 1 ($500 MXN/mes objetivo, 1 liga, divisiones ilimitadas, sin anuncios). Plan 2/3 siguen reservados y no se ofrecen ni compran. `AdFreeSubscriptionCard` y `LeaguePlanSelection` muestran nivel y selección persistida, con hasta tres divisiones de respaldo gratuito. Precios de compra siempre localizados desde la tienda. Autoridad: `../docs/MONETIZATION-ADS.md`.
+
+`ManagementAccessGate` respeta FULL/READ_ONLY/BLOCKED del backend, también en formularios. Al cambiar selección/compra invalidar `account-quota`, `leagues`, `divisions` y `division` (detalle singular). `useAdFree` recupera sin reabrir la tienda; nunca autoriza desde CustomerInfo. `league.adCoverage` depende de la liga cubierta, no de cualquier pago de la cuenta o de la sesión visitante. Ventas apagadas hasta configurar tiendas; guía: `../docs/AD-FREE-SUBSCRIPTION-SETUP.md`. Los detalles comerciales inferiores son históricos.
+
+## Package manager (npm)
+
+## AdMob Android (2026-11-10)
+
+`features/ads/AdsProvider` resuelve plan por usuario y cobertura pública. `AdBanner.android` vive dentro del scroll de cada pantalla habilitada, como tarjeta inline adaptive de ancho medido y altura máxima 120 dp; no montar un banner global en el layout. Inicio/Mis equipos insertan uno tras la tercera tarjeta (o última si hay menos); detalles públicos de liga/equipo y detalle propio de equipo lo insertan entre secciones. Solo la pantalla enfocada monta el anuncio. Mis ligas y administración de liga/división no muestran banners; conservan intersticiales. Plan 1 elimina publicidad también en Inicio/equipos y administración completa. `features/ads/context` expone `opportunity` solo para acciones exitosas y cambios explícitos a Horarios/Posiciones; nunca disparar desde efectos de carga, mutaciones globales o captura arbitral. Presupuesto único: 2 minutos + 3 oportunidades; después 5 minutos y máximo 3 por sesión. Modales compartidos y tours bloquean presentación. SDK Android lazy, consentimiento antes de init, sin autolinking iOS. Unidades reales solo con production + `EXPO_PUBLIC_ADMOB_LIVE_ADS=true` + `!__DEV__`; preview siempre pruebas. El usuario genera APK/AAB. Guía: `../docs/ADMOB-ANDROID-SETUP.md`.
+
 Uses **npm** (see `package-lock.json`). Do not use pnpm/yarn. All scripts and commands must be run with `npm`.
 
 > ⚠️ El **frontend** usa **npm**. No usar pnpm ni yarn.
@@ -209,6 +221,16 @@ Root Stack
 - **Components**: `DivisionListCard`, `DivisionInfoCard`, `DivisionActionSheet`, `DivisionScheduleManager` (horarios), `EquiposTab`, `PosicionesTab`, `TeamListCard`, `TimeSlotCard`, `TeamPickerModal`
 - **Utils**: `prepareJornadaSlots.ts` (genera slots de jornada desde horarios), `slot-day-move.ts` y `slot-court-move.ts` (ver *Mover slots*)
 
+### Premios de división
+
+El formulario permite hasta tres premios por lugar (1–3) y un premio de goleador adicional,
+independientes y opcionales. `DivisionPrizesEditor` edita título, monto y descripción; las reglas
+viven en `division-form.ts`. El payload `premios` reemplaza toda la configuración en la misma
+transacción de la división, `[]` la elimina y omitirlo la conserva. `tipo: GOLEADOR` usa posición 0.
+`DivisionPrizes` consulta `/api/premios/division/:id` en Info pública y en `DivisionInfoSheet`.
+La caché `division-prizes` se invalida al editar, y la recuperación de escritura ambigua compara
+los premios canónicamente, incluyendo montos que el servidor devuelve como strings decimales.
+
 ### division-equipo
 - **API**: findByDivision, findByEquipo, create, remove
 - **Hooks**: `useDivisionEquipos`, `useAssignTeam`, `useRemoveTeam`
@@ -377,7 +399,7 @@ Los forms de creación/edición (`league-form.tsx`, `division-form.tsx`, `team-f
 
 | Store | Persist? | Estado | Métodos clave |
 |-------|----------|--------|---------------|
-| **`useThemeStore`** | No | `theme: "light"\|"dark"\|"system"` | `setTheme()` |
+| **`useThemeStore`** | AsyncStorage | `theme: "light"\|"dark"\|"system"`, `hasHydrated` | `setTheme()` |
 | **`useTeamStore`** | No | `teams[]`, `selectedTeam`, `isLoading` | CRUD local |
 | **`useLigaFavoritaStore`** | AsyncStorage (`ligas-favoritas`) | `favoritos: LigaFavoritaItem[]` | `toggle(item)`, `esFavorito(id)` |
 | **`useDivisionScheduleStore`** | AsyncStorage (`division-schedule-store`) | `schedules`, `habilitados`, `hasUnsaved` | `initSchedule`, `setSlotTeams`, `setSlotTipo`, `addSlot`, `removeSlot`, `replaceSlots`, etc. |
@@ -550,12 +572,14 @@ Una división define **días y horario por cada cancha** donde juega; `duracionP
 
 **Las vistas públicas eligen la cancha, no muestran la unión.** `division.diasPartido` /
 `horarioPartido` son el resumen: "sáb, dom · 08:00-22:00" puede ser una cancha que solo juega
-sábado de 8 a 12 y otra que solo juega domingo de 18 a 22, y nadie juega ese rango completo. La
-tarjeta de la lista y el detalle público resuelven las celdas con
+sábado de 8 a 12 y otra que solo juega domingo de 18 a 22, y nadie juega ese rango completo. El
+detalle público resuelve las celdas con
 [`selectedCourtSchedule`](src/features/division/utils/court-schedule-selection.ts) y dejan elegir con
 `CourtSchedulePicker`, que se dibuja solo con dos o más canchas (con una muestra su nombre, y con
 cero no aparece: ahí los escalares ya son el horario real). `CourtScheduleLines` —la lista completa—
 queda para `DivisionInfoSheet`, que es un panel de consulta y no una superficie para hojear. El selector va **debajo de Equipos y Arbitraje**: esos dos no dependen de la cancha, y ponerlo arriba sugería que filtraba toda la ficha.
+
+El listado público usa tarjetas compactas: con una sola cancha muestra su horario exacto; con varias indica que los horarios se consultan dentro de la liga, sin presentar la unión como horario real. La división se elige en `AppBottomSheetModal` solo cuando hay varias; abrir la liga conserva `divisionId`. Las acciones `Ver liga`, favorita y `Cómo llegar` son independientes. `Hasta N equipos` representa `maxEquipos`, no inscritos. La búsqueda permanece fija y los filtros admiten una opción por grupo, acorde a la API actual; los chips activos permiten eliminarlas individualmente.
 
 **Goleo** solo si la división lo tiene encendido — ver "Tabla de goleo por división".
 
@@ -697,7 +721,8 @@ Cuando sobran slots (bajaron los equipos habilitados) recorta **el último de la
 - No funciona en Expo Go; requiere development build o build nativo (`npx expo run:android` / `eas build`)
 - Env var: `EXPO_PUBLIC_ONESIGNAL_APP_ID`
 - Bootstrap en `src/app/_layout.tsx` mediante `<NotificationBootstrap />`
-- Inicializa OneSignal, solicita permiso en Android, hace login/logout según sesión de Better Auth
+- Inicializa OneSignal, hace login/logout según sesión de Better Auth. `NotificationPermissionProvider` muestra una invitación al llegar por primera vez a Inicio (también sin sesión), con marca local `notification-permission-intro-v1`; no solicita permiso hasta tocar Activar. El tutorial de Inicio espera a que termine este flujo, y los deep links públicos no se interrumpen. Si el permiso ya está concedido o no admite otra solicitud, no invita automáticamente.
+- Configuración incluye `NotificationSettingsCard`: consulta permiso del sistema y opt-in de OneSignal, ofrece activar o abrir ajustes si no se puede preguntar otra vez, y actualiza al volver a foreground o cambiar el permiso/suscripción. Una activación explícita recupera el opt-in; aceptar el permiso no suscribe a todas las divisiones. Web/Expo Go o SDK sin configurar no solicitan permisos.
 - Click en notificación navega a `data.url` usando Expo Router
 - Deep link de jornada generada: `/(public)/liga/{ligaId}?divisionId={divisionId}&tab=horario`
 - Cobertura: usuarios registrados (dueños/capitanes vía external_id) + seguidores anónimos (vía tag `division_{divisionId}` agregado desde botón "Notificarme de esta división")
@@ -792,7 +817,7 @@ backend anterior. `distanceKm` es opcional y se formatea en la tarjeta. Los diag
 redactar siempre el query string, porque contiene la ubicacion aproximada.
 
 La preferencia local `nearby-leagues-preference` guarda solamente si la funcion esta habilitada.
-El switch de Cuenta la puede apagar: limpia la ubicacion de sesion, deja de consultar GPS y elimina
+El switch de Configuración la puede apagar: limpia la ubicacion de sesion, deja de consultar GPS y elimina
 las queries cercanas del cache. La barra de Home permanece visible para reactivarla. La hidratacion
 de la preferencia termina antes de consultar permisos, para no hacer una lectura fugaz al iniciar.
 
@@ -821,7 +846,9 @@ de la preferencia termina antes de consultar permisos, para no hacer una lectura
 
 ### Palette
 
-Dark-only. La fuente es [`constants/theme.ts`](src/constants/theme.ts); esta tabla la resume.
+Las paletas clara y oscura viven en [`constants/palettes.ts`](src/constants/palettes.ts). Los componentes consumen `usePalette()` desde `constants/theme.ts`, que responde a la preferencia persistida y al esquema del sistema. No usar el export estático `Palette` en UI: existe solo por compatibilidad con helpers no React. Los estilos de módulo que dependen de colores deben ser fábricas evaluadas con la paleta actual; los `useMemo`/`useCallback` que capturen colores deben incluirla en sus dependencias. Cambiar tema no remonta la navegación ni descarta formularios.
+
+`ThemeSelector` está disponible en Configuración y en el menú lateral (también sin sesión). Configuración (`(drawer)/settings`) agrupa apariencia, privacidad de anuncios, ligas cercanas y control operacional de billing (solo administradores); Cuenta conserva datos personales, teléfono, rol, planes y sesión. Root espera hidratación y fuentes, configura `ThemeProvider` de Expo Router y adapta `StatusBar`. `onAccent` es el texto sobre botones sólidos; `onImage`/`imageMuted` mantienen contraste sobre fotografías, y los QR conservan negro sobre blanco en ambos temas. `black` y `dark` son aliases históricos de fondo y superficie, no colores literales. La paleta clara usa fondo `#F3F6FA`, tarjetas blancas, texto `#142333` y turquesa `#087F8C`. La siguiente tabla resume la variante oscura:
 
 ```ts
 // Base            Texto                    Marca
@@ -976,7 +1003,7 @@ Orden: Publicar (izquierda), Reiniciar (derecha). Condicional: Publicar solo vis
 - Favoritos con carrusel en Home
 - Gestión de horarios (slots, tipos, descanso, equipo libre)
 - Tabla de posiciones, árbol de eliminatorias
-- Tema dark consistente (Tenka palette)
+- Temas claro, oscuro y del sistema con preferencia persistida (Tenka palette)
 - Pantalla de ayuda con FAQ acordeón
 - Bottom sheet consistente en toda la app
 - Notificaciones push para jornada generada: usuarios registrados vía external_id + seguidores anónimos vía tag OneSignal `division_{id}=true` desde botón "Notificarme de esta división"
@@ -1004,13 +1031,15 @@ Orden: Publicar (izquierda), Reiniciar (derecha). Condicional: Publicar solo vis
 
 ## Pricing Oficial (modelo futuro aprobado)
 
+La pantalla de facturacion presenta `BillingPlanCard` como resumen de acceso, capacidad, limite de ligas y gestion de tienda. El cambio de plan se abre explicitamente, identifica la capacidad actual y no ofrece revisar un cambio identico. `BillingPurchasePlan` separa capacidad/precio de la seleccion de divisiones; la primera accion no crea intentos ni abre la tienda. La confirmacion final conserva el flujo durable existente y los precios localizados. `BillingCapacitySelector` comparte el rango mensual 2 a 10, `BillingHelp` agrupa explicaciones secundarias y las herramientas de prueba quedan plegadas. Una operacion de cambio activa tiene un solo resumen; no duplicar su intento como otra compra inicial.
+
 Billing y RevenueCat siguen sin conceder acceso pagado desde el cliente. Existe comercio Google Play únicamente para una build Android `local` o `preview` con catálogo `PREVIEW` y `EXPO_PUBLIC_BILLING_GOOGLE_SANDBOX_PURCHASES=true`; `production` permanece bloqueado. La compra inicial exige ademas `purchasesEnabled=true`. Para cambios Google `TWO_STEP`, el preview es puro y cada confirmacion crea primero un intento durable: `CHARGE_PRORATED_PRICE` para la capacidad intermedia y, solo tras verificacion canonica, `DEFERRED` para la periodicidad final. La app reporta el outcome, solicita sync y recupera la operacion al reiniciar sin repetir el primer paso; un segundo paso ya habilitado puede continuar durante una pausa operacional. Nunca autoriza desde `CustomerInfo`. Los importes visibles siempre vienen localizados desde la tienda y no se hardcodean.
 
 Los recursos administrativos pueden traer `managementAccess` y `managementReason` desde el backend. `ManagementAccessGate`, `BillingReadOnlyState` y `BillingPaywall` son la unica traduccion de esa decision a superficie de UI; no inferir acceso desde rol, cuota, OneSignal ni `CustomerInfo`. Los campos son opcionales por compatibilidad con backends anteriores y flags apagados: ausentes conservan la pantalla legacy. `READ_ONLY` sustituye la pantalla administrativa por consulta publica y acceso a planes; `BLOCKED` muestra el paywall o el mensaje de evidencia/rol correspondiente.
 
 Durante la transicion migratoria, el estado de billing puede traer `migrationOverlayActive`, `migrationDeadline`, `migrationPaused`, `migrationSelectedDivisionId` y `migrationDivisions`. La pantalla de Planes muestra el plazo o su pausa y permite una unica seleccion explicita; esa eleccion se guarda en el backend y nunca se infiere de `CustomerInfo` ni del orden local de divisiones.
 
-- Niveles fijos de 2 a 15 divisiones administrables; más de 15 requiere Enterprise manual.
+- Oferta comercial: planes mensuales de 2 a 10 divisiones administrables; más de 10 requiere Enterprise manual. El catálogo histórico hasta 15 y sus otras periodicidades se conserva para reconciliar compras existentes.
 - Se paga la capacidad completa elegida, se use o no. Cada división ocupa un slot durante todo el período y finalizarla, cancelarla o eliminarla no cambia el precio ni libera el slot; el estado deportivo no interviene en billing.
 - El upgrade se habilita inmediatamente solo después de verificar y sincronizar RevenueCat; el downgrade se aplica en la siguiente renovación.
 - El plan gratuito conserva la semántica actual: LIGA con 1 liga, 1 división total y 40 equipos propios; CAPITÁN con 10 equipos propios; equipos ajenos por QR fuera del límite; administrador ilimitado.

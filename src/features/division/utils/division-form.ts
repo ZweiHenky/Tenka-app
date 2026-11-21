@@ -11,6 +11,7 @@ export interface CourtFormEntry {
 export const EMPTY_COURT_ENTRY: CourtFormEntry = { juega: false, diasPartido: "", horarioPartido: "" }
 
 export interface DivisionFormState {
+  premios: PrizeFormEntry[]
   nombre: string
   maxEquipos: string
   arbitraje: string
@@ -28,6 +29,7 @@ export interface DivisionFormState {
 }
 
 export const EMPTY_DIVISION_FORM: DivisionFormState = {
+  premios: [],
   nombre: "",
   maxEquipos: "",
   arbitraje: "",
@@ -63,6 +65,10 @@ export function hydrateDivisionForm(
   if (!division) return { ...EMPTY_DIVISION_FORM, porCancha }
 
   return {
+    premios: (division.premios ?? []).map((prize) => ({
+      tipo: prize.tipo, posicion: prize.posicion, titulo: prize.titulo,
+      monto: prize.monto == null ? "" : String(prize.monto), descripcion: prize.descripcion ?? "",
+    })),
     nombre: division.nombre,
     maxEquipos: String(division.maxEquipos),
     arbitraje: String(division.arbitraje),
@@ -91,49 +97,64 @@ export function perCourtRows(form: DivisionFormState): CourtScheduleRow[] {
     }))
 }
 
-/** Primer error del formulario, o null si está listo para guardar. */
-export function validateDivisionForm(form: DivisionFormState, canchas: LigaCanchaRef[]): string | null {
-  if (!form.nombre.trim()) return "El nombre es obligatorio"
+export type DivisionFormErrors = Partial<Record<keyof DivisionFormState | `cancha:${string}`, string>>
+
+/** Errores por campo para mostrar todas las correcciones pendientes al guardar. */
+export function divisionFormErrors(form: DivisionFormState, canchas: LigaCanchaRef[]): DivisionFormErrors {
+  const errors: DivisionFormErrors = {}
+  const prizeError = validatePrizes(form.premios)
+  if (prizeError) errors.premios = prizeError
+  if (!form.nombre.trim()) errors.nombre = "El nombre es obligatorio"
   const maxEquipos = Number(form.maxEquipos)
   if (!Number.isFinite(maxEquipos) || maxEquipos < 2 || maxEquipos !== Math.floor(maxEquipos)) {
-    return "Equipos debe ser un número entero mayor o igual a 2"
+    errors.maxEquipos = "Equipos debe ser un número entero mayor o igual a 2"
   }
-  if (!form.categoriaId) return "Selecciona una categoría"
-  if (!form.tipoId) return "Selecciona un tipo"
-  if (!form.tipoCompetenciaId) return "Selecciona un tipo de competencia"
+  if (!form.categoriaId) errors.categoriaId = "Selecciona una categoría"
+  if (!form.tipoId) errors.tipoId = "Selecciona un tipo"
+  if (!form.tipoCompetenciaId) errors.tipoCompetenciaId = "Selecciona un tipo de competencia"
 
   const dur = form.duracionPartido
   if (!dur || !Number.isFinite(Number(dur)) || Number(dur) <= 0) {
-    return "Duración del partido es obligatoria y debe ser un número positivo"
+    errors.duracionPartido = "Duración del partido es obligatoria y debe ser un número positivo"
   }
-  const desc = form.descanso
-  if (desc && (!Number.isFinite(Number(desc)) || Number(desc) < 0)) return "Tiempo libre debe ser un número no negativo"
+  const desc = form.descanso.trim()
+  if (!desc || !Number.isFinite(Number(desc)) || Number(desc) < 0) errors.descanso = "Tiempo libre es obligatorio y debe ser un número no negativo"
 
   // Mismas reglas en ambos modos; solo cambia de dónde salen los días y las horas.
-  const checkSchedule = (dias: string, horario: string, label: string): string | null => {
-    if (!dias) return `Selecciona al menos un día de partido${label}`
+  const checkSchedule = (horario: string, label: string): string | null => {
     if (!hasValidRanges(horario)) return `Agrega al menos un rango de horario${label}`
     const ranges = parseTimeRanges(horario)
     for (let index = 0; index < ranges.length; index++) {
       const range = ranges[index]
       const rangeError = validateTimeRange(range.start, range.end, ranges, index)
       if (rangeError) return `${rangeError}${label}`
-      const capacity = calculateTimeRangeCapacity(range.start, range.end, Number(dur), Number(desc) || 0)
-      if (capacity.matchCount === 0) return `El rango ${range.start} - ${range.end} no alcanza para un partido completo${label}`
+      if (!errors.duracionPartido && !errors.descanso) {
+        const capacity = calculateTimeRangeCapacity(range.start, range.end, Number(dur), Number(desc))
+        if (capacity.matchCount === 0) return `El rango ${range.start} - ${range.end} no alcanza para un partido completo${label}`
+      }
     }
     return null
   }
 
-  if (form.mismoHorarioTodasLasCanchas) return checkSchedule(form.diasPartido, form.horarioPartido, "")
-
-  const rows = perCourtRows(form)
-  if (rows.length === 0) return "Activa al menos una cancha para esta división"
-  for (const row of rows) {
-    const nombre = canchas.find((court) => court.id === row.canchaId)?.nombre ?? "la cancha"
-    const error = checkSchedule(row.diasPartido, row.horarioPartido, ` en ${nombre}`)
-    if (error) return error
+  if (form.mismoHorarioTodasLasCanchas) {
+    if (!form.diasPartido) errors.diasPartido = "Selecciona al menos un día de partido"
+    const error = checkSchedule(form.horarioPartido, "")
+    if (error) errors.horarioPartido = error
+  } else {
+    const rows = perCourtRows(form)
+    if (rows.length === 0) errors.porCancha = "Activa al menos una cancha para esta división"
+    for (const row of rows) {
+      const nombre = canchas.find((court) => court.id === row.canchaId)?.nombre ?? "la cancha"
+      const error = !row.diasPartido ? `Selecciona al menos un día de partido en ${nombre}` : checkSchedule(row.horarioPartido, ` en ${nombre}`)
+      if (error) errors[`cancha:${row.canchaId}`] = error
+    }
   }
-  return null
+  return errors
+}
+
+/** Primer error del formulario, o null si está listo para guardar. */
+export function validateDivisionForm(form: DivisionFormState, canchas: LigaCanchaRef[]): string | null {
+  return Object.values(divisionFormErrors(form, canchas))[0] ?? null
 }
 
 /**
@@ -154,6 +175,11 @@ export function buildDivisionPayload(
   { ligaId, isEdit }: { ligaId: string; isEdit: boolean },
 ): Partial<CreateDivisionInput> {
   return {
+    premios: form.premios.map((prize) => ({
+      tipo: prize.tipo, posicion: prize.posicion, titulo: prize.titulo.trim(),
+      monto: prize.monto.trim() ? Number(prize.monto.replace(",", ".")) : null,
+      descripcion: prize.descripcion.trim() || null,
+    })),
     nombre: form.nombre.trim(),
     maxEquipos: Number(form.maxEquipos),
     arbitraje: Number(form.arbitraje) || 0,
@@ -174,4 +200,32 @@ export function buildDivisionPayload(
     ...(isEdit ? {} : { tipoCompetenciaId: form.tipoCompetenciaId }),
     usarPenalesEnEmpates: form.usarPenalesEnEmpates,
   }
+}
+
+export interface PrizeFormEntry {
+  tipo: "POSICION" | "GOLEADOR"
+  posicion: number
+  titulo: string
+  monto: string
+  descripcion: string
+}
+
+export function prizeFieldErrors(prize: PrizeFormEntry): Partial<Record<keyof PrizeFormEntry, string>> {
+  const errors: Partial<Record<keyof PrizeFormEntry, string>> = {}
+  if (prize.tipo === "GOLEADOR" ? prize.posicion !== 0 : ![1, 2, 3].includes(prize.posicion)) errors.posicion = "Selecciona un lugar del 1 al 3"
+  if (!prize.titulo.trim() || prize.titulo.trim().length > 120) errors.titulo = "Cada premio necesita un título de hasta 120 caracteres"
+  if (prize.descripcion.trim().length > 1000) errors.descripcion = "La descripción de cada premio admite hasta 1000 caracteres"
+  if (prize.monto.trim() && (!Number.isFinite(Number(prize.monto.replace(",", "."))) || Number(prize.monto.replace(",", ".")) < 0)) errors.monto = "El monto del premio debe ser un número no negativo"
+  return errors
+}
+
+export function validatePrizes(prizes: PrizeFormEntry[]): string | null {
+  if (prizes.length > 4 || prizes.filter((p) => p.tipo === "POSICION").length > 3) return "Puedes agregar hasta 3 premios por lugar y uno de goleador"
+  const keys = prizes.map((p) => `${p.tipo}:${p.posicion}`)
+  if (new Set(keys).size !== keys.length) return "No repitas lugares ni el premio de goleador"
+  for (const prize of prizes) {
+    const error = Object.values(prizeFieldErrors(prize))[0]
+    if (error) return error
+  }
+  return null
 }

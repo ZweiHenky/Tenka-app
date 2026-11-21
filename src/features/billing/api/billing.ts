@@ -1,5 +1,6 @@
 import { api } from "@/infrastructure/api/client"
 import { withNetworkRetry } from "@/infrastructure/api/withNetworkRetry"
+import type { NativePurchaseErrorReason } from "../utils/native-purchase-error"
 import type {
   BillingCatalog,
   BillingChangeOperation,
@@ -91,11 +92,11 @@ export const billingApi = {
       { headers: { "Idempotency-Key": key } },
     ).then((response) => response.data.data!))
   },
-  reportCheckoutOutcome: (attemptId: string, outcome: BillingCheckoutOutcome) => {
+  reportCheckoutOutcome: (attemptId: string, outcome: BillingCheckoutOutcome, nativeErrorCode?: string, nativeErrorReason?: NativePurchaseErrorReason) => {
     const key = idempotencyKey("checkout-outcome")
     return withNetworkRetry(() => api.post<ApiResponse<BillingCheckoutAttempt>>(
       `/api/billing/checkout-attempts/${attemptId}/outcome`,
-      { outcome },
+      { outcome, ...(nativeErrorCode ? { nativeErrorCode } : {}), ...(nativeErrorReason ? { nativeErrorReason } : {}) },
       { headers: { "Idempotency-Key": key } },
     ).then((response) => response.data.data!))
   },
@@ -117,6 +118,7 @@ export const billingApi = {
     targetVariantId: string
     expectedSourceVariantId: string
     previewFingerprint: string
+    renewalDivisionIds?: string[]
   }) => {
     const key = idempotencyKey("change-first-confirm")
     return withNetworkRetry(() => api.post<ApiResponse<BillingChangeExecutionResponse>>(

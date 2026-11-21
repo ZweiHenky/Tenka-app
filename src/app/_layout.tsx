@@ -1,5 +1,5 @@
 import "../../global.css"
-import { useEffect } from "react"
+import { useEffect, useMemo } from "react"
 import { Pressable, Text, TextInput, View } from "react-native"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { KeyboardProvider } from "react-native-keyboard-controller"
@@ -12,10 +12,15 @@ import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_7
 import { Sora_600SemiBold, Sora_700Bold } from "@expo-google-fonts/sora"
 import { SpaceGrotesk_600SemiBold } from "@expo-google-fonts/space-grotesk"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { Fonts } from "@/constants/theme"
+import { Fonts, usePalette, useAppTheme } from "@/constants/theme"
+import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router"
+import { StatusBar } from "expo-status-bar"
+import { useThemeStore } from "@/stores/themeStore"
 import { ToastProvider } from "@/shared/components/Toast"
 import { NotificationBootstrap } from "@/infrastructure/notifications/NotificationBootstrap"
 import { BillingBootstrap } from "@/infrastructure/billing/BillingBootstrap"
+import { AdsProvider } from "@/features/ads/AdsProvider"
+import { NotificationPermissionProvider } from "@/features/notification/NotificationPermissionProvider"
 
 export const unstable_settings = {
   initialRouteName: "(drawer)",
@@ -49,26 +54,35 @@ function componenteQueFallo(error: unknown): string | null {
 }
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const Palette = usePalette()
   const componente = componenteQueFallo(error)
   return (
-    <View className="flex-1 items-center justify-center bg-background px-8">
-      <Text className="text-center text-2xl font-bold text-foreground">Algo salio mal</Text>
-      <Text className="mt-3 text-center text-base text-muted-foreground">{error.message}</Text>
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: Palette.black, paddingHorizontal: 32 }}>
+      <Text style={{ textAlign: "center", fontSize: 24, fontWeight: "700", color: Palette.text }}>Algo salió mal</Text>
+      <Text style={{ marginTop: 12, textAlign: "center", color: Palette.textSecondary }}>{error.message}</Text>
       {componente ? (
-        <Text selectable className="mt-2 text-center text-xs text-muted-foreground">en {componente}</Text>
+        <Text selectable style={{ marginTop: 8, fontSize: 12, color: Palette.textMuted }}>en {componente}</Text>
       ) : null}
       <Pressable
         accessibilityRole="button"
-        className="mt-6 rounded-xl bg-primary px-6 py-3"
+        style={{ marginTop: 24, borderRadius: 12, backgroundColor: Palette.cyan, paddingHorizontal: 24, paddingVertical: 12 }}
         onPress={retry}
       >
-        <Text className="font-semibold text-primary-foreground">Intentar de nuevo</Text>
+        <Text style={{ fontWeight: "600", color: Palette.onAccent }}>Intentar de nuevo</Text>
       </Pressable>
     </View>
   )
 }
 
 export default function RootLayout() {
+  const Palette = usePalette()
+  const theme = useAppTheme()
+  const hydrated = useThemeStore((state) => state.hasHydrated)
+  const navigationTheme = useMemo(() => ({
+    ...(theme === "dark" ? DarkTheme : DefaultTheme),
+    colors: { ...(theme === "dark" ? DarkTheme.colors : DefaultTheme.colors), primary: Palette.cyan, background: Palette.black,
+      card: Palette.surface, text: Palette.text, border: Palette.border, notification: Palette.danger },
+  }), [Palette, theme])
   const insets = useSafeAreaInsets()
   const [loaded] = useFonts({
     Inter_400Regular,
@@ -81,24 +95,28 @@ export default function RootLayout() {
   })
 
   useEffect(() => {
-    if (!loaded) return
+    if (!loaded || !hydrated) return
     const T = Text as any
     const TI = TextInput as any
     T.defaultProps = { ...T.defaultProps, style: { fontFamily: Fonts.sans } }
     TI.defaultProps = { ...TI.defaultProps, style: { fontFamily: Fonts.sans } }
     SplashScreen.hideAsync()
-  }, [loaded])
+  }, [loaded, hydrated])
 
-  if (!loaded) return null
+  if (!loaded || !hydrated) return null
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, paddingBottom: insets.bottom }}>
+    <ThemeProvider value={navigationTheme}>
+    <StatusBar style={theme === "light" ? "dark" : "light"} />
+    <GestureHandlerRootView style={{ flex: 1, paddingBottom: insets.bottom, backgroundColor: Palette.black }}>
       <TourGuideProvider>
       <ToastProvider>
         <QueryClientProvider client={queryClient}>
           <KeyboardProvider>
           <BottomSheetModalProvider>
-            <Stack screenOptions={{ headerShown: false }}>
+            <AdsProvider>
+            <NotificationPermissionProvider>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Palette.black } }}>
               <Stack.Screen name="index" />
               <Stack.Screen name="(drawer)" />
               <Stack.Screen name="(auth)" />
@@ -106,6 +124,8 @@ export default function RootLayout() {
             </Stack>
             <NotificationBootstrap />
             <BillingBootstrap />
+            </NotificationPermissionProvider>
+            </AdsProvider>
           </BottomSheetModalProvider>
           <TourGuideOverlay />
           </KeyboardProvider>
@@ -113,5 +133,6 @@ export default function RootLayout() {
       </ToastProvider>
       </TourGuideProvider>
     </GestureHandlerRootView>
+    </ThemeProvider>
   )
 }

@@ -42,7 +42,9 @@ export function useCreateDivision(ligaId: string) {
           && entry.tipoId === data.tipoId
           && entry.tipoCompetenciaId === data.tipoCompetenciaId
           && entry.maxEquipos === data.maxEquipos)
-        return division ? committed(division) : notCommitted()
+        if (!division) return notCommitted()
+        const detail = await divisionApi.getById(division.id)
+        return divisionWriteCommitted(data, detail) ? committed(detail) : notCommitted()
       },
     ),
     onSuccess: () => {
@@ -66,6 +68,7 @@ export function useUpdateDivision(ligaId: string) {
     ),
     onSuccess: (result, { id, data }) => {
       qc.setQueryData<Division>(["division", id], result)
+      qc.invalidateQueries({ queryKey: ["division-prizes", id] })
       qc.invalidateQueries({ queryKey: ["divisions", ligaId] })
       qc.invalidateQueries({ queryKey: ["leagues", ligaId] })
       if (data.estadoLigaId !== undefined) qc.invalidateQueries({ queryKey: accountQuotaKey })

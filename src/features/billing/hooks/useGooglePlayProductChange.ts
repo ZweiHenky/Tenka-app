@@ -12,6 +12,8 @@ import {
   type GooglePlaySandboxPurchaseOutcome,
 } from "./useGooglePlaySandboxPurchase"
 import { billingKeys } from "./queryKeys"
+import { isCommerceCapacity } from "../commerce-policy"
+import { nativePurchaseErrorCode, nativePurchaseErrorReason } from "../utils/native-purchase-error"
 
 export type GooglePlayProductChangeInput =
   | {
@@ -19,6 +21,8 @@ export type GooglePlayProductChangeInput =
     targetVariantId: string
     expectedSourceVariantId: string
     previewFingerprint: string
+    renewalDivisionIds?: string[]
+    replacementMode?: "CHARGE_PRORATED_PRICE" | "DEFERRED"
   }
   | {
     step: "FINAL"
@@ -42,25 +46,26 @@ export function useGooglePlayProductChange(input: {
   return useMutation({
     mutationFn: async (changeInput: GooglePlayProductChangeInput): Promise<GooglePlayProductChangeOutcome> => {
       if (!input.enabled || !input.userId || !input.appUserId
-        || input.role !== "LIGA" || input.catalogEnvironment !== "PREVIEW") {
+        || input.role !== "LIGA" || input.catalogEnvironment !== "PREVIEW" || changeInput.step !== "FIRST") {
         throw new GooglePlaySandboxPurchaseFlowError("DISABLED")
       }
       if (inFlight.current) throw new GooglePlaySandboxPurchaseFlowError("IN_PROGRESS")
       inFlight.current = true
       try {
-        const execution = changeInput.step === "FIRST"
-          ? await billingApi.confirmFirstChangeStep({
+        const execution = await billingApi.confirmFirstChangeStep({
             targetVariantId: changeInput.targetVariantId,
             expectedSourceVariantId: changeInput.expectedSourceVariantId,
             previewFingerprint: changeInput.previewFingerprint,
+            ...(changeInput.renewalDivisionIds ? { renewalDivisionIds: changeInput.renewalDivisionIds } : {}),
           })
-          : await billingApi.confirmFinalChangeStep(changeInput.operationId, changeInput.expectedVersion)
 
-        if (execution.instruction.step !== changeInput.step
-          || (changeInput.step === "FIRST"
-            && execution.instruction.replacementMode !== "CHARGE_PRORATED_PRICE")
-          || (changeInput.step === "FINAL"
-            && execution.instruction.replacementMode !== "DEFERRED")) {
+        if (execution.instruction.sourceVariant.billingInterval !== "MONTHLY"
+           || execution.instruction.targetVariant.billingInterval !== "MONTHLY"
+           || !isCommerceCapacity(execution.instruction.targetVariant.capacity)
+           || !isCommerceCapacity(execution.attempt.targetCapacity)
+           || execution.attempt.billingInterval !== "MONTHLY"
+          || execution.instruction.step !== changeInput.step
+          || execution.instruction.replacementMode !== (changeInput.replacementMode ?? "CHARGE_PRORATED_PRICE")) {
           throw new GooglePlaySandboxPurchaseFlowError("FAILED")
         }
 
@@ -97,12 +102,20 @@ export function useGooglePlayProductChange(input: {
           outcome = classified instanceof GooglePlaySandboxPurchaseFlowError
             ? { status: "CONFIRMATION_AMBIGUOUS" }
             : classified
+          const code = nativePurchaseErrorCode(error)
+          if (code) outcome = { ...outcome, nativeErrorCode: code }
+          const reason = nativePurchaseErrorReason(error)
+          if (reason) outcome = { ...outcome, nativeErrorReason: reason }
         }
 
         try {
-          await billingApi.reportCheckoutOutcome(execution.attempt.id, outcome.status)
+          if (outcome.nativeErrorCode || outcome.nativeErrorReason) {
+            await billingApi.reportCheckoutOutcome(execution.attempt.id, outcome.status, outcome.nativeErrorCode, outcome.nativeErrorReason)
+          } else {
+            await billingApi.reportCheckoutOutcome(execution.attempt.id, outcome.status)
+          }
         } catch {
-          outcome = { status: "CONFIRMATION_AMBIGUOUS" }
+          outcome = { ...outcome, status: "CONFIRMATION_AMBIGUOUS" }
         }
         try {
           await billingApi.sync(execution.attempt.id)

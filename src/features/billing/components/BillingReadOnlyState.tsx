@@ -1,7 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons"
 import { router } from "expo-router"
 import { Text, TouchableOpacity, View } from "react-native"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import type { ManagementReason } from "@/domain/interfaces/league"
 import CustomHeader from "@/shared/components/CustomHeader"
 
@@ -12,7 +12,12 @@ interface Props {
 }
 
 export default function BillingReadOnlyState({ resourceName, reason, onViewPublic }: Props) {
-  const detail = reason === "LOCAL_GRACE"
+  const Palette = usePalette()
+  const detail = reason === "SELECTION_REQUIRED"
+    ? "Elige tu liga y hasta tres divisiones gratuitas desde Planes y facturación. Con Plan 1 puedes administrar todas las divisiones de la liga incluida."
+    : reason === "OUTSIDE_PLAN"
+      ? "Este recurso queda fuera de tu selección. Conserva sus datos y su visibilidad pública; revisa tu selección o suscripción para administrarlo."
+      : reason === "LOCAL_GRACE"
     ? "El acceso está en periodo de gracia. Puedes consultar la información, pero no crear recursos ni cambiar la competencia."
     : "Los datos siguen disponibles, pero este recurso ya no tiene acceso administrativo."
 
@@ -37,7 +42,7 @@ export default function BillingReadOnlyState({ resourceName, reason, onViewPubli
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity accessibilityRole="button" activeOpacity={0.75} onPress={() => router.push("/(drawer)/account/billing")} style={{ flex: 1, alignItems: "center", borderRadius: Radius.md, backgroundColor: Palette.cyan, paddingVertical: Pad.md }}>
-              <Text style={{ color: Palette.black, fontSize: 14, fontFamily: Fonts.semiBold }}>Revisar plan</Text>
+              <Text style={{ color: Palette.onAccent, fontSize: 14, fontFamily: Fonts.semiBold }}>Revisar plan</Text>
             </TouchableOpacity>
           </View>
         </View>

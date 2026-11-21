@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 import { Text, TouchableOpacity, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Palette, Fonts, Gap, Pad, Radius } from "@/constants/theme"
+import { usePalette, Fonts, Gap, Pad, Radius } from "@/constants/theme"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import {
   availableTeamsForPair,
@@ -47,6 +47,7 @@ export default function PlayoffTeamSelectorModal({
   generateRondasIsPending,
   onSelect,
 }: Props) {
+  const Palette = usePalette()
   const [paso, setPaso] = useState<Paso>("cantidad")
   const [cantidad, setCantidad] = useState<number | null>(null)
   const [pairs, setPairs] = useState<BracketPairDraft[]>([])
@@ -119,7 +120,7 @@ export default function PlayoffTeamSelectorModal({
                   opacity: generateRondasIsPending ? 0.6 : 1,
                 }}
               >
-                <Text style={{ fontSize: 28, fontFamily: Fonts.displayBold, color: Palette.black }}>{n}</Text>
+                <Text style={{ fontSize: 28, fontFamily: Fonts.displayBold, color: Palette.onAccent }}>{n}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -214,7 +215,7 @@ export default function PlayoffTeamSelectorModal({
             disabled={!!error || generateRondasIsPending}
             style={{ backgroundColor: error ? Palette.dark60 : Palette.cyan, borderRadius: Radius.md, padding: Pad.md, alignItems: "center", opacity: generateRondasIsPending ? 0.6 : 1 }}
           >
-            <Text style={{ color: error ? Palette.textMuted : Palette.black, fontSize: 14, fontFamily: Fonts.semiBold }}>Generar eliminatorias</Text>
+            <Text style={{ color: error ? Palette.textMuted : Palette.onAccent, fontSize: 14, fontFamily: Fonts.semiBold }}>Generar eliminatorias</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setPaso("siembra")} style={{ paddingVertical: Pad.sm, alignItems: "center" }}>
             <Text style={{ color: Palette.textMuted, fontFamily: Fonts.medium, fontSize: 14 }}>Atrás</Text>

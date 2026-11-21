@@ -11,17 +11,20 @@ import type {
 } from "@/features/billing/types"
 import { billingKeys } from "./queryKeys"
 import { billingApi } from "@/features/billing/api/billing"
+import { isCommerceCapacity } from "../commerce-policy"
+import type { NativePurchaseErrorReason } from "../utils/native-purchase-error"
 
 type AvailablePeriod = Extract<BillingOfferingPeriod, { status: "AVAILABLE" }>
 type PurchaseInput = { period: AvailablePeriod; divisionIds: string[] }
 
-export type GooglePlaySandboxPurchaseOutcome =
+export type GooglePlaySandboxPurchaseOutcome = (
   | { status: "SDK_CONFIRMED" }
   | { status: "CANCELED" }
   | { status: "PENDING" }
   | { status: "ALREADY_PURCHASED" }
   | { status: "OWNERSHIP_CONFLICT" }
   | { status: "CONFIRMATION_AMBIGUOUS" }
+) & { nativeErrorCode?: string; nativeErrorReason?: NativePurchaseErrorReason }
 
 export class GooglePlaySandboxPurchaseFlowError extends Error {
   constructor(public readonly code: "DISABLED" | "IN_PROGRESS" | "RETRYABLE" | "FAILED") {
@@ -90,7 +93,8 @@ export function useGooglePlaySandboxPurchase(input: {
   return useMutation({
     mutationFn: async (purchaseInput: PurchaseInput): Promise<GooglePlaySandboxPurchaseOutcome> => {
       if (!input.enabled || !input.userId || !input.appUserId
-        || input.role !== "LIGA" || input.catalogEnvironment !== "PREVIEW") {
+        || input.role !== "LIGA" || input.catalogEnvironment !== "PREVIEW" || purchaseInput.period.billingInterval !== "MONTHLY"
+        || !isCommerceCapacity(purchaseInput.period.capacity)) {
         throw new GooglePlaySandboxPurchaseFlowError("DISABLED")
       }
       if (inFlight.current) throw new GooglePlaySandboxPurchaseFlowError("IN_PROGRESS")
@@ -110,6 +114,7 @@ export function useGooglePlaySandboxPurchase(input: {
           purchaseSelectionId: selection.id,
           expectedVersion: selection.version,
         })
+        if (attempt.billingInterval !== "MONTHLY" || !isCommerceCapacity(attempt.targetCapacity)) throw new GooglePlaySandboxPurchaseFlowError("DISABLED")
         let outcome: GooglePlaySandboxPurchaseOutcome
         try {
           await developmentGooglePlaySandboxClient.purchase({

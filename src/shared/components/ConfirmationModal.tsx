@@ -1,6 +1,7 @@
 import { Modal, View, Text, TouchableOpacity, ActivityIndicator, Pressable, TextInput } from "react-native"
 import { useState } from "react"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts, type ThemePalette } from "@/constants/theme"
+import { useBlockAds } from "@/features/ads/context"
 
 type Variant = "danger" | "warning" | "default"
 
@@ -18,13 +19,7 @@ interface Props {
   onClose: () => void
 }
 
-const confirmColor: Record<Variant, string> = {
-  danger: Palette.danger,
-  warning: Palette.warning,
-  default: Palette.cyan,
-}
-
-function renderMessage(message: string, highlight?: string) {
+function renderMessage(message: string, highlight: string | undefined, Palette: ThemePalette) {
   if (!highlight) return <Text style={{ fontSize: 14, fontFamily: Fonts.sans, color: Palette.textSecondary, textAlign: "center", lineHeight: 20 }}>{message}</Text>
   const idx = message.indexOf(highlight)
   if (idx === -1) return <Text style={{ fontSize: 14, fontFamily: Fonts.sans, color: Palette.textSecondary, textAlign: "center", lineHeight: 20 }}>{message}</Text>
@@ -50,6 +45,9 @@ export default function ConfirmationModal({
   onConfirm,
   onClose,
 }: Props) {
+  useBlockAds(visible)
+  const Palette = usePalette()
+  const confirmColor: Record<Variant, string> = { danger: Palette.danger, warning: Palette.warning, default: Palette.cyan }
   const [input, setInput] = useState("")
   const confirmed = requireText === undefined || input.trim().toLowerCase() === requireText.toLowerCase()
 
@@ -80,7 +78,7 @@ export default function ConfirmationModal({
           <Text style={{ fontSize: 18, fontFamily: Fonts.display, color: Palette.text, textAlign: "center" }}>
             {title}
           </Text>
-          {renderMessage(message, highlightText)}
+          {renderMessage(message, highlightText, Palette)}
           {requireText !== undefined ? (
             <View>
               <TextInput

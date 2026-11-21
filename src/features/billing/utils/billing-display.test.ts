@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 import {
   billingAccessLabel,
+  billingCheckoutTitle,
+  billingCheckoutNotice,
+  billingMigrationAccessNotice,
   billingChangeAbandonErrorNotice,
   billingChangeDirectionLabel,
   billingChangeIneligibleNotice,
@@ -23,11 +26,26 @@ describe("billing display", () => {
     ["FREE", "Plan gratuito"],
     ["PAID", "Suscripción activa"],
     ["LOCAL_GRACE", "Periodo de gracia"],
-    ["MIGRATION", "Acceso de transición"],
+    ["MIGRATION", "Sin suscripción activa"],
     ["ENTERPRISE", "Enterprise"],
     ["ADMIN", "Acceso de administrador"],
   ] as const)("labels %s access", (access, label) => {
     expect(billingAccessLabel(access)).toBe(label)
+  })
+
+  it("distinguishes a reported cancellation from a payment awaiting verification", () => {
+    expect(billingCheckoutTitle("CANCEL_REPORTED")).toBe("Cancelación recibida")
+    expect(billingCheckoutNotice("CANCEL_REPORTED")).toContain("comprobando")
+    expect(billingCheckoutNotice("CANCEL_REPORTED")).not.toContain("no se realizó ningún cargo")
+    expect(billingCheckoutTitle("VERIFICATION_PENDING")).toBe("Estamos confirmando tu compra")
+  })
+
+  it("explains that migration capacity is temporary and not the cancelled paid plan", () => {
+    const notice = billingMigrationAccessNotice(2, "2026-11-01T20:59:40Z")
+    expect(notice).toContain("Puedes administrar tus 2 divisiones durante la transición.")
+    expect(notice).toContain("\nVigente hasta")
+    expect(billingMigrationAccessNotice(2, "2026-11-01T20:59:40Z", true)).toContain("plazo de transición está en pausa")
+    expect(billingAccessLabel("PAID")).toBe("Suscripción activa")
   })
 
   it("explains why an active subscription cannot start another initial purchase", () => {
@@ -48,10 +66,11 @@ describe("billing display", () => {
     expect(billingIntervalLabel(interval)).toBe(label)
   })
 
-  it("selects the effective paid capacity only within the catalog range", () => {
+  it("selects the effective paid capacity only within the commercial range", () => {
     expect(initialBillingCapacity(2)).toBe(2)
-    expect(initialBillingCapacity(11)).toBe(11)
-    expect(initialBillingCapacity(15)).toBe(15)
+    expect(initialBillingCapacity(10)).toBe(10)
+    expect(initialBillingCapacity(11)).toBe(2)
+    expect(initialBillingCapacity(15)).toBe(2)
     expect(initialBillingCapacity(1)).toBe(2)
     expect(initialBillingCapacity(16)).toBe(2)
     expect(initialBillingCapacity(2.5)).toBe(2)

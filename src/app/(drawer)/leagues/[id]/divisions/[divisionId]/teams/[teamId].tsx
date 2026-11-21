@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, Text, TouchableOpacity, View } from "react-na
 import { router, useIsFocused, useLocalSearchParams } from "expo-router"
 import { useQuery } from "@tanstack/react-query"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import type { Jugador } from "@/domain/interfaces/player"
 import { POSICIONES_JUGADOR } from "@/domain/interfaces/player"
 import { divisionApi } from "@/features/division/api/divisions"
@@ -22,6 +22,7 @@ function formatPosicion(posicion: string) {
 }
 
 export default function DivisionTeamPlayersScreen() {
+  const Palette = usePalette()
   const toast = useToast()
   const { divisionId, teamId } = useLocalSearchParams<{ divisionId: string; teamId: string }>()
   const isFocused = useIsFocused()
@@ -113,8 +114,8 @@ export default function DivisionTeamPlayersScreen() {
               onPress={() => setPickerOpen(true)}
               style={{ minHeight: 40, flexDirection: "row", alignItems: "center", gap: Gap.sm, backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingHorizontal: Pad.md }}
             >
-              <MaterialIcons name="person-add" size={18} color={Palette.black} />
-              <Text style={{ color: Palette.black, fontFamily: Fonts.semiBold, fontSize: 12 }}>Agregar jugador</Text>
+              <MaterialIcons name="person-add" size={18} color={Palette.onAccent} />
+              <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold, fontSize: 12 }}>Agregar jugador</Text>
             </TouchableOpacity>
           </View>
 

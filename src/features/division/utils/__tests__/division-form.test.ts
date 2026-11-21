@@ -6,6 +6,9 @@ import {
   hydrateDivisionForm,
   perCourtRows,
   validateDivisionForm,
+  validatePrizes,
+  divisionFormErrors,
+  prizeFieldErrors,
   type DivisionFormState,
 } from "../division-form"
 
@@ -49,6 +52,27 @@ const validForm: DivisionFormState = {
   horarioPartido: "18:00 - 20:00",
 }
 
+describe("premios opcionales", () => {
+  const scorer = { tipo: "GOLEADOR" as const, posicion: 0, titulo: " Goleador ", monto: "1500,50", descripcion: " Trofeo " }
+  it("permite no ofrecer premios o solo ofrecer goleador", () => {
+    expect(validatePrizes([])).toBeNull()
+    expect(validatePrizes([scorer])).toBeNull()
+    expect(buildDivisionPayload({ ...validForm, premios: [scorer] }, { ligaId: "l1", isEdit: false }).premios).toEqual([
+      { tipo: "GOLEADOR", posicion: 0, titulo: "Goleador", monto: 1500.5, descripcion: "Trofeo" },
+    ])
+  })
+  it("hidrata montos decimales y permite borrar los premios al editar", () => {
+    const form = hydrateDivisionForm({ ...division, premios: [{ id: "p1", tipo: "POSICION", posicion: 1, titulo: "Campeón", monto: "1200.50" }] }, [])
+    expect(form.premios[0].monto).toBe("1200.50")
+    expect(buildDivisionPayload(validForm, { ligaId: "l1", isEdit: true }).premios).toEqual([])
+  })
+  it("rechaza duplicados, cuarto lugar, título vacío y monto inválido", () => {
+    for (const premios of [[scorer, scorer], [{ ...scorer, tipo: "POSICION" as const, posicion: 4 }], [{ ...scorer, titulo: " " }], [{ ...scorer, monto: "-1" }], [{ ...scorer, monto: "abc" }]]) {
+      expect(validatePrizes(premios)).not.toBeNull()
+    }
+  })
+})
+
 describe("hydrateDivisionForm", () => {
   it("arranca en modo compartido cuando la división no tiene filas por cancha", () => {
     const form = hydrateDivisionForm(division, canchas)
@@ -91,6 +115,28 @@ describe("perCourtRows", () => {
 })
 
 describe("validateDivisionForm", () => {
+  it("devuelve errores por campo y no muestra errores de capacidad si falta la duración", () => {
+    const errors = divisionFormErrors({ ...validForm, nombre: "", duracionPartido: "", descanso: "", diasPartido: "", horarioPartido: "" }, canchas)
+    expect(Object.keys(errors)).toEqual(["nombre", "duracionPartido", "descanso", "diasPartido", "horarioPartido"])
+    expect(errors.horarioPartido).toMatch(/rango de horario/)
+    expect(divisionFormErrors(validForm, canchas)).toEqual({})
+  })
+
+  it("vincula errores de horario a su cancha sin marcar las canchas desactivadas", () => {
+    const errors = divisionFormErrors({ ...validForm, mismoHorarioTodasLasCanchas: false, porCancha: {
+      c1: { juega: true, diasPartido: "L", horarioPartido: "" },
+      c2: { juega: false, diasPartido: "", horarioPartido: "" },
+    } }, canchas)
+    expect(Object.keys(errors)).toEqual(["cancha:c1"])
+    expect(errors["cancha:c1"]).toMatch(/Cancha 1/)
+  })
+
+  it("asocia errores del premio a título y monto para corregirlos junto al campo", () => {
+    expect(prizeFieldErrors({ tipo: "POSICION", posicion: 1, titulo: " ", monto: "-1", descripcion: "" })).toEqual({
+      titulo: "Cada premio necesita un título de hasta 120 caracteres",
+      monto: "El monto del premio debe ser un número no negativo",
+    })
+  })
   it("acepta un formulario completo en modo compartido", () => {
     expect(validateDivisionForm(validForm, canchas)).toBeNull()
   })
@@ -98,6 +144,22 @@ describe("validateDivisionForm", () => {
   it("exige duración de partido", () => {
     expect(validateDivisionForm({ ...validForm, duracionPartido: "" }, canchas))
       .toMatch(/Duración del partido/)
+  })
+
+  it("exige tiempo libre explícito y rechaza valores inválidos", () => {
+    for (const descanso of ["", "   ", "-1", "abc", "Infinity"]) {
+      expect(validateDivisionForm({ ...validForm, descanso }, canchas)).toMatch(/Tiempo libre/)
+    }
+  })
+
+  it("acepta cero minutos de pausa y conserva la elección de penales", () => {
+    for (const usarPenalesEnEmpates of [false, true]) {
+      const form = { ...validForm, descanso: "0", usarPenalesEnEmpates }
+      expect(validateDivisionForm(form, canchas)).toBeNull()
+      const payload = buildDivisionPayload(form, { ligaId: "l1", isEdit: false })
+      expect(payload.descanso).toBe(0)
+      expect(payload.usarPenalesEnEmpates).toBe(usarPenalesEnEmpates)
+    }
   })
 
   it("exige al menos una cancha activada en modo por cancha", () => {

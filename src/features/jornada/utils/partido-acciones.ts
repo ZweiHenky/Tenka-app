@@ -1,5 +1,5 @@
 import type { MaterialIcons } from "@expo/vector-icons"
-import { Palette } from "@/constants/theme"
+import { DarkPalette, type ThemePalette } from "@/constants/palettes"
 
 type IconName = keyof typeof MaterialIcons.glyphMap
 
@@ -25,7 +25,7 @@ export interface AyudaDeAccion {
  * Vive aquí y no dentro del componente para poder cubrirla con un test — el entorno de pruebas es
  * `node` y no puede importar nada que arrastre `react-native`.
  */
-export const ACTION_HELP: AyudaDeAccion[] = [
+export const getActionHelp = (Palette: ThemePalette): AyudaDeAccion[] => [
   {
     icon: "check-circle",
     title: "Finalizar partido",
@@ -64,6 +64,8 @@ export const ACTION_HELP: AyudaDeAccion[] = [
     background: Palette.warning10,
   },
 ]
+
+export const ACTION_HELP = getActionHelp(DarkPalette)
 
 /** Los botones de cambio de estado que se ofrecen según cómo esté el partido. */
 export function secondaryActions(estado: string | null): AccionSecundaria[] {

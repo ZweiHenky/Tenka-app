@@ -7,7 +7,7 @@ import ErrorState from "@/shared/components/ErrorState"
 import { useToast } from "@/shared/components/Toast"
 import { downloadPdf } from "@/shared/utils/print-pdf"
 import { formatLocalTime } from "@/shared/utils/date-time"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius, type ThemePalette } from "@/constants/theme"
 import { useRefereeAssignmentStore } from "@/stores/refereeAssignments"
 import { refereeApi } from "./api"
 import { useRefereeBatches, useRefereeCandidates, useRefereeMutations } from "./hooks"
@@ -17,21 +17,25 @@ import { allSelectionsLoaded, assignmentProgress, groupMatchesByDay, groupMatche
 
 interface Props { leagueId: string; referees: LeagueReferee[]; multiplesCanchas: boolean; enabled?: boolean }
 
-const card = { backgroundColor: Palette.surface, borderWidth: 1, borderColor: Palette.border, borderRadius: Radius.lg, padding: Pad.base, gap: Gap.md } as const
+const cardStyle = (Palette: ThemePalette) => ({ backgroundColor: Palette.surface, borderWidth: 1, borderColor: Palette.border, borderRadius: Radius.lg, padding: Pad.base, gap: Gap.md } as const)
 
 function Button({ label, onPress, disabled, icon = "save", secondary = false, danger = false }: { label: string; onPress: () => void; disabled?: boolean; icon?: keyof typeof MaterialIcons.glyphMap; secondary?: boolean; danger?: boolean }) {
+  const Palette = usePalette()
   const color = danger ? Palette.danger : Palette.cyan
   const outlined = secondary || danger
-  return <TouchableOpacity disabled={disabled} onPress={onPress} style={{ opacity: disabled ? 0.45 : 1, minHeight: 42, borderRadius: Radius.md, paddingHorizontal: Pad.md, paddingVertical: Pad.sm, backgroundColor: outlined ? `${color}10` : color, borderWidth: 1, borderColor: color, flexDirection: "row", gap: Gap.sm, alignItems: "center", justifyContent: "center" }}><MaterialIcons name={icon} size={18} color={outlined ? color : Palette.black} /><Text style={{ color: outlined ? color : Palette.black, fontFamily: Fonts.semiBold }}>{label}</Text></TouchableOpacity>
+  return <TouchableOpacity disabled={disabled} onPress={onPress} style={{ opacity: disabled ? 0.45 : 1, minHeight: 42, borderRadius: Radius.md, paddingHorizontal: Pad.md, paddingVertical: Pad.sm, backgroundColor: outlined ? `${color}10` : color, borderWidth: 1, borderColor: color, flexDirection: "row", gap: Gap.sm, alignItems: "center", justifyContent: "center" }}><MaterialIcons name={icon} size={18} color={outlined ? color : Palette.onAccent} /><Text style={{ color: outlined ? color : Palette.onAccent, fontFamily: Fonts.semiBold }}>{label}</Text></TouchableOpacity>
 }
 
 const divisionMatches = (division: RefereeCandidateDivision) => [...division.jornadas, ...division.rondasPlayoff].flatMap((group) => group.partidos)
 
 function ProgressBar({ assigned, total, percent }: { assigned: number; total: number; percent: number }) {
+  const Palette = usePalette()
   return <View style={{ gap: Gap.micro }}><View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={{ color: Palette.textSecondary, fontFamily: Fonts.medium, fontSize: 12 }}>{assigned} de {total} programados</Text><Text style={{ color: percent === 100 ? Palette.success : Palette.cyan, fontFamily: Fonts.semiBold, fontSize: 12 }}>{percent}%</Text></View><View style={{ height: 7, borderRadius: Radius.full, overflow: "hidden", backgroundColor: Palette.surfaceLight }}><View style={{ width: `${percent}%` as `${number}%`, height: "100%", borderRadius: Radius.full, backgroundColor: percent === 100 ? Palette.success : Palette.cyan }} /></View></View>
 }
 
 function RefereeDivisionDetail({ name, matches, assignments, referees, multiplesCanchas, onBack, onMatchPress }: { name: string; matches: RefereeMatch[]; assignments: Record<string, string[]>; referees: LeagueReferee[]; multiplesCanchas: boolean; onBack: () => void; onMatchPress: (match: RefereeMatch) => void }) {
+  const Palette = usePalette()
+  const card = cardStyle(Palette)
   const days = groupMatchesByDay(matches)
   const [expandedDayKey, setExpandedDayKey] = useState<string | null>(days[0]?.key ?? null)
   return <View style={{ gap: Gap.lg }}>
@@ -50,6 +54,8 @@ function RefereeDivisionDetail({ name, matches, assignments, referees, multiples
 }
 
 export default function LeagueRefereeTab({ leagueId, referees, multiplesCanchas, enabled = true }: Props) {
+  const Palette = usePalette()
+  const card = cardStyle(Palette)
   const toast = useToast()
   const candidates = useRefereeCandidates(leagueId, enabled)
   const batches = useRefereeBatches(leagueId, enabled)

@@ -1,13 +1,14 @@
 import { ActivityIndicator, View, Text, TouchableOpacity } from "react-native"
 import { router } from "expo-router"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette } from "@/constants/theme"
 import { authClient } from "@/infrastructure/auth/client"
 import { getAuthErrorMessage } from "@/infrastructure/auth/errors"
 import ErrorState from "@/shared/components/ErrorState"
 import type { ReactNode } from "react"
 
 export function AuthGate({ children }: { children: ReactNode }) {
+  const Palette = usePalette()
   const { data: session, error, isPending, refetch } = authClient.useSession()
 
   if (isPending) {
@@ -34,7 +35,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             Necesitas iniciar sesión para acceder a esta sección
           </Text>
           <TouchableOpacity onPress={() => router.push("/(auth)/sign-in")} style={{ backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingVertical: Pad.md, paddingHorizontal: Pad.xl, width: "100%", alignItems: "center" }}>
-            <Text style={{ color: Palette.black, fontWeight: "700", fontSize: 15 }}>Iniciar sesión</Text>
+            <Text style={{ color: Palette.onAccent, fontWeight: "700", fontSize: 15 }}>Iniciar sesión</Text>
           </TouchableOpacity>
         </View>
       </View>

@@ -1,8 +1,9 @@
 import { useState } from "react"
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Palette } from "@/constants/theme"
+import { Radius, Pad, usePalette } from "@/constants/theme"
 import AppBottomSheetModal from "./AppBottomSheetModal"
+import FormFieldError from "./FormFieldError"
 
 interface Option {
   id: string
@@ -19,9 +20,11 @@ interface SelectFieldProps {
   /** Muestra el valor sin permitir cambiarlo. `hint` explica por qué. */
   readOnly?: boolean
   hint?: string
+  error?: string
 }
 
-export function SelectField({ label, current, options, onSelect, readOnly, hint }: SelectFieldProps) {
+export function SelectField({ label, current, options, onSelect, readOnly, hint, error }: SelectFieldProps) {
+  const Palette = usePalette()
   const [open, setOpen] = useState(false)
   const selected = options.find((o) => o.id === current)
 
@@ -29,16 +32,20 @@ export function SelectField({ label, current, options, onSelect, readOnly, hint 
     <View>
       <Text style={{ fontSize: 13, fontWeight: "600", color: Palette.textSecondary, marginBottom: 4 }}>{label}</Text>
       <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${selected?.nombre ?? "Sin seleccionar"}`}
+        accessibilityHint={readOnly ? hint : "Abre las opciones disponibles"}
         onPress={() => setOpen(true)}
         disabled={readOnly}
         accessibilityState={{ disabled: !!readOnly }}
-        style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: selected ? Palette.borderActive : Palette.border, padding: Pad.base, flexDirection: "row", justifyContent: "space-between", alignItems: "center", opacity: readOnly ? 0.6 : 1 }}
+        style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: error ? Palette.danger : selected ? Palette.borderActive : Palette.border, padding: Pad.base, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: Pad.sm, opacity: readOnly ? 0.6 : 1 }}
       >
-        <Text style={{ color: selected ? Palette.text : Palette.textMuted, fontSize: 15 }}>
+        <Text style={{ flex: 1, color: selected ? Palette.text : Palette.textMuted, fontSize: 15 }}>
           {selected?.nombre ?? "Seleccionar..."}
         </Text>
         <MaterialIcons name={readOnly ? "lock-outline" : "arrow-drop-down"} size={20} color={readOnly ? Palette.textMuted : Palette.cyan} />
       </TouchableOpacity>
+      <FormFieldError message={error} />
       {hint ? (
         <Text style={{ color: Palette.textMuted, fontSize: 11, marginTop: 4 }}>{hint}</Text>
       ) : null}

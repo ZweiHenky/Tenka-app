@@ -1,5 +1,5 @@
 import { View, Text, TouchableOpacity } from "react-native"
-import { Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import type { PartidoResponse } from "@/features/jornada/api/jornadas"
 import PartidoResultEditor from "./PartidoResultEditor"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
@@ -14,6 +14,7 @@ interface Props {
 }
 
 export default function ScoreModal({ partido, visible, isUpdating, onSave, onClose }: Props) {
+  const Palette = usePalette()
   return (
     <AppBottomSheetModal visible={visible} onClose={onClose} snapPoints={["75%"]}>
       <View style={{ gap: Gap.md }}>

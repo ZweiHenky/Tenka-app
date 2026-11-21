@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, Share, Text, TouchableOpacity, View } from "r
 import { MaterialIcons } from "@expo/vector-icons"
 import { router, useIsFocused, useLocalSearchParams } from "expo-router"
 import { useQuery } from "@tanstack/react-query"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import { POSICIONES_JUGADOR } from "@/domain/interfaces/player"
 import { divisionEquipoApi } from "@/features/division-equipo/api/division-equipo"
 import { useJugadores } from "@/features/jugador/hooks/useJugadores"
@@ -11,6 +11,7 @@ import { useTeam } from "@/features/team/hooks/useTeams"
 import TeamAchievementsList from "@/features/team/components/TeamAchievementsList"
 import { useCampeonatosEquipo } from "@/features/division-campeon/hooks/useDivisionCampeon"
 import TeamDetailHeaderCard from "@/features/team/components/TeamDetailHeaderCard"
+import AdBanner from "@/features/ads/AdBanner"
 import CustomHeader from "@/shared/components/CustomHeader"
 import EmptyState from "@/shared/components/EmptyState"
 import LogoImage from "@/shared/components/LogoImage"
@@ -27,6 +28,7 @@ function formatPosicion(posicion: string) {
 }
 
 export default function PublicTeamDivisionSelectorScreen() {
+  const Palette = usePalette()
   const openRoute = useHistoryAwareNavigation()
   const { id } = useLocalSearchParams<{ id: string }>()
   const [tab, setTab] = useState<"jugadores" | "divisiones" | "logros">("jugadores")
@@ -77,6 +79,7 @@ export default function PublicTeamDivisionSelectorScreen() {
       <PullToRefresh refreshing={refreshing} onRefresh={handleRefresh}>
         <View style={{ padding: Pad.xl, paddingBottom: 48, gap: Gap.lg }}>
           <TeamDetailHeaderCard nombre={team.nombre} logo={team.logo} codigo={team.codigo} />
+          <AdBanner />
 
           <TabBar
             tabs={[{ key: "jugadores", label: "Jugadores" }, { key: "divisiones", label: "Divisiones" }, { key: "logros", label: "Logros" }]}

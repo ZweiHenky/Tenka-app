@@ -1,10 +1,11 @@
 import { useState, useMemo, useRef, useCallback } from "react"
+import { useAds } from "@/features/ads/context"
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
 import type { TourStep } from "@wrack/react-native-tour-guide"
 import type { League } from "@/domain/interfaces/league"
 import { useIsFocused, useLocalSearchParams, router } from "expo-router"
-import { Palette, Pad, Gap, Fonts, Radius } from "@/constants/theme"
+import { usePalette, Pad, Gap, Fonts, Radius } from "@/constants/theme"
 import { useDivisionEquipos, useRemoveTeam } from "@/features/division-equipo/hooks/useDivisionEquipo"
 import { useJornadas, useDeleteJornada } from "@/features/jornada/hooks/useJornadas"
 import { useLookups } from "@/features/league/hooks/useLookups"
@@ -57,6 +58,7 @@ import { accountQuotaKey, increasesActiveDivisionCapacity, quotaExhaustedMessage
 import ManagementAccessGate from "@/features/billing/components/ManagementAccessGate"
 
 export default function DivisionDetailScreen() {
+  const Palette = usePalette()
   const toast = useToast()
   const guard = useNavGuard()
   const { id: ligaId, divisionId } = useLocalSearchParams<{ id: string; divisionId: string }>()
@@ -209,6 +211,7 @@ export default function DivisionDetailScreen() {
     handleScannerRetry,
     handleScannerClose,
     handleScannerOpen,
+    handleGalleryOpen,
     confirmReplacement,
     cancelReplacement,
   } = useDivisionScanner(divisionId!, links)
@@ -407,6 +410,7 @@ export default function DivisionDetailScreen() {
     )
   }, [divisionId, toast, updateDivision])
 
+  const { opportunity } = useAds()
   const handleSelectPlayoffTeams = useCallback((n: number, siembra: Siembra, llaves?: BracketPair[]) => {
     if (generatingLlaves.current || !division) return
     generatingLlaves.current = true
@@ -428,13 +432,14 @@ export default function DivisionDetailScreen() {
         } finally {
           generatingLlaves.current = false
         }
+        void opportunity("management-success")
       },
       onError: (e: any) => {
         generatingLlaves.current = false
         toast.error(e.message)
       },
     })
-  }, [divisionId, ligaId, division, schedules, generateRondas, setTab, toast])
+  }, [divisionId, ligaId, division, schedules, generateRondas, setTab, toast, opportunity])
 
 
   const handleConfirmRemoveTeam = useCallback(() => {
@@ -607,7 +612,7 @@ export default function DivisionDetailScreen() {
                     pathname: "/(drawer)/leagues/[id]/divisions/[divisionId]/teams/[teamId]",
                     params: { id: ligaId!, divisionId: divisionId!, teamId },
                   }))}
-                  onAddPress={() => setAddTeamSheetOpen(true)}
+                  onAddPress={() => { handleScannerRetry(); setAddTeamSheetOpen(true) }}
                   onToggleSelectAll={() => { const all = assignedTeams.map((t) => t.id); const current = habilitados ?? []; setHabilitados(divisionId!, current.length === all.length ? [] : all) }}
                   linksError={linksError}
                   refetchLinks={refetchLinks}
@@ -668,8 +673,8 @@ export default function DivisionDetailScreen() {
                         onPress={() => guard(() => setModalRondas(true))}
                         style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm, backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingHorizontal: Pad.base, paddingVertical: Pad.md }}
                       >
-                        <MaterialIcons name="account-tree" size={18} color={Palette.black} />
-                        <Text style={{ color: Palette.black, fontSize: 14, fontFamily: Fonts.semiBold }}>Generar eliminatorias</Text>
+                        <MaterialIcons name="account-tree" size={18} color={Palette.onAccent} />
+                        <Text style={{ color: Palette.onAccent, fontSize: 14, fontFamily: Fonts.semiBold }}>Generar eliminatorias</Text>
                       </TouchableOpacity>
                     ) : null}
                   </View>
@@ -727,15 +732,21 @@ export default function DivisionDetailScreen() {
         key={addTeamSheetOpen ? "agregar-abierto" : "agregar-cerrado"}
         visible={addTeamSheetOpen}
         assignedTeams={assignedTeams}
-        onAddNew={() => {
+        scannerError={scannerError}
+        onClearError={handleScannerRetry}
+        onAddNew={async (method) => {
+          if (method === "gallery") return handleGalleryOpen()
           setAddTeamSheetOpen(false)
           handleScannerOpen()
+          return true
         }}
-        onReplace={(teamId) => {
+        onReplace={async (teamId, method) => {
           const source = assignedTeams.find((team) => team.id === teamId)
-          if (!source) return
+          if (!source) return false
+          if (method === "gallery") return handleGalleryOpen(source)
           setAddTeamSheetOpen(false)
           handleScannerOpen(source)
+          return true
         }}
         onClose={() => setAddTeamSheetOpen(false)}
       />
@@ -785,6 +796,7 @@ export default function DivisionDetailScreen() {
       />
 
       <DivisionInfoSheet
+        divisionId={division.id}
         visible={infoSheetOpen}
         onClose={() => setInfoSheetOpen(false)}
         nombre={division.nombre}

@@ -6,21 +6,24 @@
 import '@/global.css';
 
 import { Platform } from 'react-native';
+import { DarkPalette, LightPalette } from './palettes';
+export type { ThemePalette } from './palettes';
+export { usePalette, useAppTheme } from '@/shared/hooks/usePalette';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: LightPalette.text,
+    background: LightPalette.black,
+    backgroundElement: LightPalette.surface,
+    backgroundSelected: LightPalette.surfaceLight,
+    textSecondary: LightPalette.textSecondary,
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: DarkPalette.text,
+    background: DarkPalette.black,
+    backgroundElement: DarkPalette.surface,
+    backgroundSelected: DarkPalette.surfaceLight,
+    textSecondary: DarkPalette.textSecondary,
   },
 } as const;
 
@@ -86,47 +89,8 @@ export const Gap = {
   xl: 32,
 } as const;
 
-/** Tenka dark-only color palette */
-export const Palette = {
-  // Base
-  black: "#090B10",
-  dark: "#11151D",
-  surface: "#171C26",
-  surfaceLight: "#202736",
-
-  // Text
-  white: "#FFFFFF",
-  text: "#FFFFFF",
-  textSecondary: "#B0BAC9",
-  textMuted: "#7A8598",
-
-  // Tenka brand
-  cyan: "#4DD0E1",
-  cyanBright: "#7CE7F2",
-  cyanDark: "#2196A8",
-
-  // States
-  success: "#69F0AE",
-  danger: "#FF5252",
-  warning: "#FFD54F",
-
-  // State/accent surfaces
-  cyan10: "#4DD0E11A",
-  cyan20: "#4DD0E133",
-  success10: "#69F0AE1A",
-  danger10: "#FF52521A",
-  warning10: "#FFD54F1A",
-  playoff: "#A78BFA",
-  playoff10: "#A78BFA1A",
-
-  // Overlays and borders
-  overlay: "#090B10CC",
-  dark40: "#090B1066",
-  dark60: "#090B1099",
-  border: "#293241",
-  borderActive: "#4DD0E1",
-
-} as const;
+/** Static dark palette for non-React helpers. UI must use usePalette(). */
+export const Palette = DarkPalette;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

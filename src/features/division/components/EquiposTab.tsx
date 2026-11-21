@@ -2,7 +2,7 @@ import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
 import ErrorState from "@/shared/components/ErrorState"
 import TeamListCard from "@/features/division/components/TeamListCard"
-import { Palette, Pad, Gap, Radius, Fonts } from "@/constants/theme"
+import { usePalette, Pad, Gap, Radius, Fonts } from "@/constants/theme"
 
 interface TeamItem {
   id: string
@@ -38,6 +38,7 @@ export default function EquiposTab({
   linksError,
   refetchLinks,
 }: Props) {
+  const Palette = usePalette()
   const allSelected = assignedTeams.length > 0 && habilitados.length === assignedTeams.length
 
   return (
@@ -49,8 +50,8 @@ export default function EquiposTab({
           onPress={onAddPress}
           style={{ flex: 1, minHeight: 44, borderRadius: Radius.md, backgroundColor: Palette.cyan, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Gap.sm, paddingHorizontal: Pad.md }}
         >
-          <MaterialIcons name="group-add" size={20} color={Palette.black} />
-          <Text style={{ color: Palette.black, fontFamily: Fonts.bold, fontSize: 14 }}>Agregar</Text>
+          <MaterialIcons name="group-add" size={20} color={Palette.onAccent} />
+          <Text style={{ color: Palette.onAccent, fontFamily: Fonts.bold, fontSize: 14 }}>Agregar</Text>
         </TouchableOpacity>
         <TouchableOpacity
           accessibilityRole="button"

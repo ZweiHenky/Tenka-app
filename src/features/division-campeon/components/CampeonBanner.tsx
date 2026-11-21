@@ -1,6 +1,6 @@
 import { Image, Text, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Palette, Fonts, Gap, Pad, Radius } from "@/constants/theme"
+import { usePalette, Fonts, Gap, Pad, Radius } from "@/constants/theme"
 import LogoImage from "@/shared/components/LogoImage"
 import type { DivisionCampeon } from "@/features/division-campeon/api/divisionCampeon"
 
@@ -13,6 +13,7 @@ interface Props {
  * de posiciones y goleo, y el botón de generar el cuadro. Reutilizarla acá la volvería ambigua.
  */
 export default function CampeonBanner({ campeon }: Props) {
+  const Palette = usePalette()
   return (
     <View style={{ backgroundColor: Palette.warning10, borderRadius: Radius.lg, borderWidth: 1, borderColor: Palette.warning, padding: Pad.base, gap: Gap.md }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm }}>

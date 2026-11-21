@@ -2,7 +2,7 @@ import { View, Text, TouchableOpacity } from "react-native"
 import { useNavigation } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 
 interface HeaderAction {
   icon: keyof typeof MaterialIcons.glyphMap
@@ -24,6 +24,7 @@ interface Props {
 }
 
 export default function CustomHeader({ title, titleFontFamily, titleLetterSpacing, titleColor, rightActions, onBack, onMenuPress }: Props) {
+  const Palette = usePalette()
   const navigation = useNavigation()
   const insets = useSafeAreaInsets()
 

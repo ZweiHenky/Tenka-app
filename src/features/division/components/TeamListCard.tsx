@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react"
 import { View, Text, TouchableOpacity, TextInput } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import { formatSaldoPendiente } from "@/features/division/utils/teamSaldo"
 import TeamSaldoEditor from "@/features/division/components/TeamSaldoEditor"
 import { getDuplicateTeamNames, normalizeTeamDisplayName } from "@/features/team/utils/teamDisplay"
@@ -30,6 +30,7 @@ interface Props {
 }
 
 export default function TeamListCard({ divisionId, assigned, arbitrajePagado, onRemove, onToggleArbitraje, onManagePlayers, flat }: Props) {
+  const Palette = usePalette()
   const [minimized, setMinimized] = useState(false)
   const [search, setSearch] = useState("")
   const [editingSaldoId, setEditingSaldoId] = useState<string | null>(null)

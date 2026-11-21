@@ -1,7 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons"
 import { router } from "expo-router"
 import { Text, TouchableOpacity, View } from "react-native"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import type { ManagementReason } from "@/domain/interfaces/league"
 import CustomHeader from "@/shared/components/CustomHeader"
 
@@ -17,6 +17,7 @@ function blockedMessage(reason?: ManagementReason): string {
 }
 
 export default function BillingPaywall({ resourceName, reason }: Props) {
+  const Palette = usePalette()
   return (
     <View style={{ flex: 1, backgroundColor: Palette.black }}>
       <CustomHeader title={resourceName} onBack={() => router.back()} />
@@ -36,8 +37,8 @@ export default function BillingPaywall({ resourceName, reason }: Props) {
               onPress={() => router.push("/(drawer)/account/billing")}
               style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm, backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingHorizontal: Pad.lg, paddingVertical: Pad.md }}
             >
-              <MaterialIcons name="workspace-premium" size={19} color={Palette.black} />
-              <Text style={{ color: Palette.black, fontSize: 14, fontFamily: Fonts.semiBold }}>Ver planes</Text>
+              <MaterialIcons name="workspace-premium" size={19} color={Palette.onAccent} />
+              <Text style={{ color: Palette.onAccent, fontSize: 14, fontFamily: Fonts.semiBold }}>Ver planes</Text>
             </TouchableOpacity>
           ) : null}
         </View>

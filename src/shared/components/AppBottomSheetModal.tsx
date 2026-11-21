@@ -3,7 +3,8 @@ import type { ReactNode } from "react"
 import { Platform, Text } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { BottomSheetBackdrop, BottomSheetModal, BottomSheetScrollView, BottomSheetView, type BottomSheetBackdropProps, type BottomSheetModalProps } from "@gorhom/bottom-sheet"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
+import { useBlockAds } from "@/features/ads/context"
 
 interface Props {
   visible: boolean
@@ -32,6 +33,8 @@ export default function AppBottomSheetModal({
   dismissible = true,
   onPresented,
 }: Props) {
+  useBlockAds(visible)
+  const Palette = usePalette()
   const insets = useSafeAreaInsets()
   const bottomContentInset = Math.max(insets.bottom, Platform.OS === "android" ? 32 : 0)
   const ref = useRef<BottomSheetModal>(null)

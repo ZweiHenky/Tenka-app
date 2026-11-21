@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Image, Text, TouchableOpacity, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import { BottomSheetFlatList } from "@gorhom/bottom-sheet"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import { assignedGoals, canSetAllocation, filterScorerCandidatesByParticipants, type ParticipacionInput, type ScoreSide, type ScorerAllocation, type ScorerCandidate } from "../scoring"
@@ -23,6 +23,7 @@ interface Props {
 }
 
 export default function ScorerAllocationEditor(props: Props) {
+  const Palette = usePalette()
   const [pickerSide, setPickerSide] = useState<ScoreSide | null>(null)
   const blocked = props.disabled ?? false
   const limitToParticipantes = props.limitToParticipantes ?? false

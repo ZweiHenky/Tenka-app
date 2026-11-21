@@ -1,5 +1,5 @@
 import { Text, View } from "react-native"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import { quotaCount, quotaIsExhausted, type AccountQuota, type QuotaResource } from "@/features/users/quota"
 
 interface Props {
@@ -8,6 +8,7 @@ interface Props {
 }
 
 export default function AccountQuotaStatus({ quota, resources }: Props) {
+  const Palette = usePalette()
   if (!quota) return null
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: Gap.sm }}>

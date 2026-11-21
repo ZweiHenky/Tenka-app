@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, type ReactNode } from "react"
 import { RefreshControl, type NativeSyntheticEvent, type NativeScrollEvent } from "react-native"
 import Animated from "react-native-reanimated"
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller"
-import { Palette } from "@/constants/theme"
+import { usePalette } from "@/constants/theme"
 
 interface Props {
   onRefresh: () => void
@@ -17,6 +17,7 @@ interface Props {
 }
 
 export default function PullToRefresh({ onRefresh, refreshing, onEndReached, onEndReachedThreshold = 400, children, scrollRef, onScroll, keyboardAware = false }: Props) {
+  const Palette = usePalette()
   const endReachedRef = useRef<(() => void) | undefined>(undefined)
   const nearBottom = useRef(false)
   const thresholdRef = useRef(onEndReachedThreshold)

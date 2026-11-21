@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react"
 import { View, Text, TextInput, TouchableOpacity, FlatList } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Palette, Radius, Pad, Gap, Fonts, MaxContentWidth } from "@/constants/theme"
+import { usePalette, Radius, Pad, Gap, Fonts, MaxContentWidth } from "@/constants/theme"
 import CustomHeader from "@/shared/components/CustomHeader"
 import EmptyState from "@/shared/components/EmptyState"
 import { TabBar } from "@/shared/components/TabBar"
 import { FAQS, FAQ_CATEGORIES, type Faq } from "@/features/support/faq-data"
 import { filterFaqs } from "@/features/support/faq-filter"
+import AdPrivacyButton from "@/features/ads/AdPrivacyButton"
 
 function FaqItem({ faq, expanded, onToggle }: { faq: Faq; expanded: boolean; onToggle: () => void }) {
+  const Palette = usePalette()
   return (
     <View
       style={{
@@ -50,6 +52,7 @@ function FaqItem({ faq, expanded, onToggle }: { faq: Faq; expanded: boolean; onT
 }
 
 export default function SupportScreen() {
+  const Palette = usePalette()
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState<string>("todas")
   const [openId, setOpenId] = useState<string | null>(null)
@@ -73,6 +76,7 @@ export default function SupportScreen() {
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: Pad.xl, gap: Gap.lg }}
             ItemSeparatorComponent={() => <View style={{ height: Gap.lg }} />}
+            ListFooterComponent={<AdPrivacyButton />}
             ListHeaderComponent={
               <View style={{ gap: Gap.md, marginBottom: Gap.md }}>
                 <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: Palette.surface, borderRadius: Radius.md, borderWidth: 1, borderColor: search ? Palette.borderActive : Palette.border, paddingHorizontal: Pad.base, gap: Gap.sm }}>

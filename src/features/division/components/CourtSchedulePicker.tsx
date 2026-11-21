@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import {
   courtSelectorOptions,
   TODAS_LAS_CANCHAS,
@@ -29,6 +29,7 @@ interface Props {
  * de introducir otro control distinto para lo mismo.
  */
 export default function CourtSchedulePicker({ lines, selectedId, onSelect }: Props) {
+  const Palette = usePalette()
   const [open, setOpen] = useState(false)
   const options = courtSelectorOptions(lines)
 

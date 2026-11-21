@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Palette, Pad, Gap, Fonts, Radius } from "@/constants/theme"
+import { usePalette, Pad, Gap, Fonts, Radius } from "@/constants/theme"
 import StandingsTable from "@/features/tabla-posicion/components/StandingsTable"
 import { downloadPdf, standingsHtml } from "@/shared/utils/print-pdf"
 import { useToast } from "@/shared/components/Toast"
@@ -12,6 +12,7 @@ interface Props {
 }
 
 export default function PosicionesTab({ divisionNombre, standings, standingsLoading }: Props) {
+  const Palette = usePalette()
   const toast = useToast()
 
   return (

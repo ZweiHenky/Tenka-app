@@ -1,11 +1,11 @@
 import { TouchableOpacity, View, Text } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts, type ThemePalette } from "@/constants/theme"
 import LogoImage from "@/shared/components/LogoImage"
 import type { PartidoResponse } from "@/features/jornada/api/jornadas"
 import { formatLocalTime } from "@/shared/utils/date-time"
 
-function bordeColor(tipo: string | undefined): string {
+function bordeColor(tipo: string | undefined, Palette: ThemePalette): string {
   if (tipo === 'AMISTOSO') return Palette.success
   if (tipo === 'COMPLEMENTO') return Palette.warning
   if (tipo === 'ELIMINATORIA') return Palette.playoff
@@ -20,7 +20,8 @@ interface Props {
 }
 
 export default function PartidoCard({ partido: p, onPress, targetRef, onLayout }: Props) {
-  const barColor = bordeColor(p.tipoPartido)
+  const Palette = usePalette()
+  const barColor = bordeColor(p.tipoPartido, Palette)
   const arbitros = p.arbitros?.map((arbitro) => arbitro.nombre).filter(Boolean).join(", ") ?? ""
 
   return (

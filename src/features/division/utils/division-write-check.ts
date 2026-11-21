@@ -1,4 +1,4 @@
-import type { CourtScheduleRow, CreateDivisionInput, Division } from "@/domain/interfaces/league"
+import type { CourtScheduleRow, CreateDivisionInput, Division, DivisionPrizeInput, DivisionPrize } from "@/domain/interfaces/league"
 
 /**
  * Campos escalares que la comparación revisa uno a uno.
@@ -22,11 +22,17 @@ const canonical = (rows: CourtScheduleRow[] | undefined) => JSON.stringify(
     .sort((a, b) => a.canchaId.localeCompare(b.canchaId)),
 )
 
+/** Compara contenido, no IDs ni la representación decimal usada por Prisma. */
+function canonicalPrizes(rows: (DivisionPrizeInput | DivisionPrize)[] | undefined): string {
+  return JSON.stringify((rows ?? []).map((prize) => ({
+    tipo: prize.tipo, posicion: prize.posicion, titulo: prize.titulo.trim(),
+    monto: prize.monto == null ? null : Number(prize.monto), descripcion: prize.descripcion?.trim() || null,
+  })).sort((a, b) => a.tipo.localeCompare(b.tipo) || a.posicion - b.posicion))
+}
+
 /**
  * ¿La división que devuelve el servidor ya trae lo que intentamos guardar?
- *
- * Es el criterio de la recuperación de escritura ambigua: si la respuesta se perdió pero el cambio
- * llegó, no hay que reintentar. Solo se miran los campos **enviados**; los ausentes no opinan.
+ * Solo se miran los campos enviados para recuperar una respuesta de guardado perdida.
  */
 export function divisionWriteCommitted(
   data: Partial<CreateDivisionInput>,
@@ -43,5 +49,7 @@ export function divisionWriteCommitted(
   const canchasCoinciden = data.horariosPorCancha === undefined
     || canonical(data.horariosPorCancha) === canonical(division.canchaHorarios)
 
-  return escalaresCoinciden && fechaCoincide && canchasCoinciden
+  const premiosCoinciden = data.premios === undefined
+    || (division.premios !== undefined && canonicalPrizes(data.premios) === canonicalPrizes(division.premios))
+  return escalaresCoinciden && fechaCoincide && canchasCoinciden && premiosCoinciden
 }

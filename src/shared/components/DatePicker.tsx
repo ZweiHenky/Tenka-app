@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette } from "@/constants/theme"
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet"
 import AppBottomSheetModal from "./AppBottomSheetModal"
 
@@ -15,6 +15,7 @@ const DAYS = Array.from({ length: 31 }, (_, i) => i + 1)
 const YEARS = Array.from({ length: 11 }, (_, i) => new Date().getFullYear() + i)
 
 export function DatePicker({ value, onChange }: Props) {
+  const Palette = usePalette()
   const [open, setOpen] = useState(false)
   const [tempDay, setTempDay] = useState(1)
   const [tempMonth, setTempMonth] = useState(0)
@@ -69,7 +70,7 @@ export function DatePicker({ value, onChange }: Props) {
                       onPress={() => setTempDay(d)}
                       style={{ paddingVertical: Pad.sm, paddingHorizontal: Pad.md, borderRadius: Radius.md, backgroundColor: tempDay === d ? Palette.cyan : "transparent" }}
                     >
-                      <Text style={{ fontSize: 14, fontWeight: "600", color: tempDay === d ? Palette.black : Palette.text, textAlign: "center" }}>{d}</Text>
+                      <Text style={{ fontSize: 14, fontWeight: "600", color: tempDay === d ? Palette.onAccent : Palette.text, textAlign: "center" }}>{d}</Text>
                     </TouchableOpacity>
                   ))}
                 </BottomSheetScrollView>
@@ -84,7 +85,7 @@ export function DatePicker({ value, onChange }: Props) {
                       onPress={() => setTempMonth(i)}
                       style={{ paddingVertical: Pad.sm, paddingHorizontal: Pad.md, borderRadius: Radius.md, backgroundColor: tempMonth === i ? Palette.cyan : "transparent" }}
                     >
-                      <Text style={{ fontSize: 14, fontWeight: "600", color: tempMonth === i ? Palette.black : Palette.text, textAlign: "center" }}>{m}</Text>
+                      <Text style={{ fontSize: 14, fontWeight: "600", color: tempMonth === i ? Palette.onAccent : Palette.text, textAlign: "center" }}>{m}</Text>
                     </TouchableOpacity>
                   ))}
                 </BottomSheetScrollView>
@@ -99,7 +100,7 @@ export function DatePicker({ value, onChange }: Props) {
                       onPress={() => setTempYear(y)}
                       style={{ paddingVertical: Pad.sm, paddingHorizontal: Pad.md, borderRadius: Radius.md, backgroundColor: tempYear === y ? Palette.cyan : "transparent" }}
                     >
-                      <Text style={{ fontSize: 14, fontWeight: "600", color: tempYear === y ? Palette.black : Palette.text, textAlign: "center" }}>{y}</Text>
+                      <Text style={{ fontSize: 14, fontWeight: "600", color: tempYear === y ? Palette.onAccent : Palette.text, textAlign: "center" }}>{y}</Text>
                     </TouchableOpacity>
                   ))}
                 </BottomSheetScrollView>
@@ -111,7 +112,7 @@ export function DatePicker({ value, onChange }: Props) {
                 <Text style={{ fontSize: 15, fontWeight: "700", color: Palette.danger }}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={confirm} style={{ flex: 1, paddingVertical: Pad.sm, borderRadius: Radius.md, backgroundColor: Palette.cyan, alignItems: "center" }}>
-                <Text style={{ fontSize: 15, fontWeight: "700", color: Palette.black }}>Confirmar</Text>
+                <Text style={{ fontSize: 15, fontWeight: "700", color: Palette.onAccent }}>Confirmar</Text>
               </TouchableOpacity>
             </View>
       </AppBottomSheetModal>
@@ -125,6 +126,7 @@ export function DateRangePicker({ startValue, endValue, onStartChange, onEndChan
   onStartChange: (v: string) => void
   onEndChange: (v: string) => void
 }) {
+  const Palette = usePalette()
   return (
     <View style={{ gap: Gap.sm }}>
       <Text style={{ fontSize: 13, fontWeight: "600", color: Palette.textSecondary }}>Fecha de inicio y fin</Text>

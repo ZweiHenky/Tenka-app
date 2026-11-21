@@ -1,7 +1,7 @@
 import { StyleSheet } from "react-native"
-import { Palette, Pad, Gap, Radius } from "@/constants/theme"
+import { Gap, Radius, type ThemePalette } from "@/constants/theme"
 
-export const styles = StyleSheet.create({
+export const createSignInStyles = (Palette: ThemePalette) => StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Palette.black,
@@ -48,37 +48,31 @@ export const styles = StyleSheet.create({
     maxWidth: 280,
   },
   buttons: {
-    gap: 12,
-  },
-  primaryButton: {
-    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-    backgroundColor: Palette.cyan,
-    paddingVertical: 16,
-    borderRadius: Radius.lg,
+    gap: Gap.base,
   },
-  primaryButtonText: {
-    color: Palette.black,
-    fontSize: 15,
+  signInLabel: {
+    color: Palette.cyan,
+    fontSize: 18,
     fontWeight: "600",
+    textAlign: "center",
   },
-  secondaryButton: {
+  providerRow: {
+    width: "100%",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: Gap.md,
+    gap: Gap.base,
+  },
+  providerButton: {
+    flex: 1,
+    height: 64,
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: Palette.surface,
     borderWidth: 1,
     borderColor: Palette.border,
-    paddingVertical: Pad.base,
-    borderRadius: Radius.lg,
-  },
-  secondaryButtonText: {
-    color: Palette.text,
-    fontSize: 15,
-    fontWeight: "600",
+    borderRadius: Radius.xl,
   },
   moreButton: {
     flexDirection: "row",

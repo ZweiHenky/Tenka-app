@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useRef } from "react"
 import type { UserRole } from "@/domain/interfaces/user"
 import { billingApi } from "@/features/billing/api/billing"
 import { billingKeys } from "@/features/billing/hooks/queryKeys"
@@ -63,13 +64,35 @@ export function useActiveBillingCheckout(
   role: UserRole | null | undefined,
   enabled = true,
 ) {
-  return useQuery({
+  const queryClient = useQueryClient()
+  const lastObserved = useRef<{ userId: string; attemptId: string | null } | null>(null)
+  const query = useQuery({
     queryKey: billingKeys.activeCheckout(userId ?? "anonymous"),
     queryFn: billingApi.getActiveCheckout,
     enabled: enabled && !!userId && role === "LIGA",
     staleTime: 5_000,
     refetchInterval: (query) => query.state.data ? 5_000 : false,
   })
+  const attemptId = query.data?.id ?? null
+  const fetched = query.isSuccess && query.isFetchedAfterMount
+  useEffect(() => {
+    if (!enabled || !userId || role !== "LIGA") {
+      lastObserved.current = null
+      return
+    }
+    if (!fetched) return
+    const previous = lastObserved.current
+    lastObserved.current = { userId, attemptId }
+    if (attemptId === null && (!previous || previous.userId !== userId || previous.attemptId !== null)) {
+      // A worker may close an attempt without a foreground mutation. Refresh the
+      // account title and the unlocked draft once; never invalidate this query.
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: billingKeys.state(userId) }),
+        queryClient.invalidateQueries({ queryKey: billingKeys.purchaseSelection(userId) }),
+      ])
+    }
+  }, [attemptId, enabled, fetched, queryClient, role, userId])
+  return query
 }
 
 export function useBillingPurchaseSelection(

@@ -1,6 +1,6 @@
 import { ActivityIndicator, Image, Text, TouchableOpacity, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import type { GoleadoresResponse } from "../api/goleadores"
 
 interface Props {
@@ -16,6 +16,7 @@ interface Props {
 }
 
 export default function GoleadoresTable({ data, isLoading, error, onPlayerPress }: Props) {
+  const Palette = usePalette()
   if (isLoading) return <View style={{ alignItems: "center", padding: Pad.xl, gap: Gap.sm }}><ActivityIndicator color={Palette.cyan} /><Text style={{ color: Palette.textMuted, fontFamily: Fonts.sans }}>Cargando goleadores...</Text></View>
   if (error) return <View style={{ padding: Pad.lg, alignItems: "center", gap: Gap.sm }}><MaterialIcons name="error-outline" size={28} color={Palette.danger} /><Text style={{ color: Palette.textSecondary, textAlign: "center", fontFamily: Fonts.sans }}>No se pudo cargar la tabla de goleo.</Text></View>
   if (!data?.rows.length) return <View style={{ padding: Pad.xl, alignItems: "center", gap: Gap.sm }}><MaterialIcons name="sports-soccer" size={30} color={Palette.textMuted} /><Text style={{ color: Palette.textSecondary, fontFamily: Fonts.sans }}>Aún no hay goleadores registrados.</Text></View>

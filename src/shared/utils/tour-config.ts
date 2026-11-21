@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import type { TourGuideConfig } from "@wrack/react-native-tour-guide"
-import { Palette, Radius } from "@/constants/theme"
+import { Palette as DefaultPalette, Radius, type ThemePalette } from "@/constants/theme"
 
 /**
  * Herramienta de depuración: los `tourId` listados aquí ignoran que ya se completaron y
@@ -25,6 +25,7 @@ export async function tourYaCompletado(tourId: string): Promise<boolean> {
 }
 
 interface TourConfigOptions {
+  palette?: ThemePalette
   tourId: string
   /** El área segura real de la pantalla, tal cual la devuelve `useSafeAreaInsets()`. */
   insets: { top: number; bottom: number }
@@ -42,6 +43,7 @@ interface TourConfigOptions {
  * a mano.
  */
 export function tourConfig({
+  palette: Palette = DefaultPalette,
   tourId,
   insets,
   onTourEnd,
@@ -79,13 +81,13 @@ export function tourConfig({
       backgroundColor: Palette.surface,
       titleColor: Palette.text,
       descriptionColor: Palette.textSecondary,
-      buttonTextColor: Palette.black,
+      buttonTextColor: Palette.onAccent,
       primaryButtonColor: Palette.cyan,
       skipButtonColor: Palette.textMuted,
       borderRadius: Radius.lg,
     },
     spotlightStyles: {
-      overlayColor: Palette.black,
+      overlayColor: "#090B10",
       overlayOpacity: 0.7,
     },
     // Cada uno por separado: hay pantallas que pasan solo `getCurrentScrollOffset`, y

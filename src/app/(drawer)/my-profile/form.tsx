@@ -3,7 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, Image, ActivityIndicator, Aler
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller"
 import { router } from "expo-router"
 import * as ImagePicker from "expo-image-picker"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import { useMyProfile, useCreateMyProfile, useUpdateMyProfile } from "@/features/jugador/hooks/useJugadores"
 import { POSICIONES_JUGADOR, type PosicionJugador } from "@/domain/interfaces/player"
 import { uploadToCloudinary } from "@/infrastructure/cloudinary/upload"
@@ -16,6 +16,7 @@ import LoadingScreen from "@/shared/components/LoadingScreen"
 const POSICION_OPTIONS = POSICIONES_JUGADOR.map((p) => ({ id: p.id, nombre: p.nombre }))
 
 export default function MyProfileFormScreen() {
+  const Palette = usePalette()
   const toast = useToast()
   const { data: jugador, isLoading } = useMyProfile()
   const createProfile = useCreateMyProfile()
@@ -143,7 +144,7 @@ export default function MyProfileFormScreen() {
                 <View style={{ width: 48, height: 48, borderRadius: Radius.full, overflow: "hidden", backgroundColor: Palette.dark40 }}>
                   <Image source={pickedPhoto?.uri ? { uri: pickedPhoto.uri } : foto ? { uri: foto } : require("@/assets/ejemplos/logo.png")} style={{ width: 48, height: 48 }} resizeMode="cover" />
                 </View>
-                <Text style={{ color: Palette.white, fontSize: 14, fontFamily: Fonts.medium }}>Seleccionar foto</Text>
+                <Text style={{ color: Palette.text, fontSize: 14, fontFamily: Fonts.medium }}>Seleccionar foto</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -155,9 +156,9 @@ export default function MyProfileFormScreen() {
           style={{ backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingVertical: Pad.md, alignItems: "center", opacity: saving ? 0.6 : 1 }}
         >
           {saving ? (
-            <ActivityIndicator size="small" color={Palette.black} />
+            <ActivityIndicator size="small" color={Palette.onAccent} />
           ) : (
-            <Text style={{ fontSize: 16, fontFamily: Fonts.semiBold, color: Palette.black }}>
+            <Text style={{ fontSize: 16, fontFamily: Fonts.semiBold, color: Palette.onAccent }}>
               {isEdit ? "Guardar cambios" : "Crear perfil"}
             </Text>
           )}

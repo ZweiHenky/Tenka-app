@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Gap, Pad, Palette, Fonts } from "@/constants/theme"
+import { Gap, Pad, usePalette, Fonts } from "@/constants/theme"
 import PartidoCard from "./PartidoCard"
 import type { PartidoResponse } from "@/features/jornada/api/jornadas"
 
@@ -19,6 +19,7 @@ interface Props {
 }
 
 export default function DayGroup({ dateKey, partidos, expanded, onToggle, onPartidoPress, headerRef, onHeaderLayout, firstPartidoRef, onFirstPartidoLayout }: Props) {
+  const Palette = usePalette()
   let fechaFormateada = ""
   let diaNombre = ""
   if (dateKey !== "sin-fecha") {

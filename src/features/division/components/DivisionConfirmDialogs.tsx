@@ -1,6 +1,6 @@
 import { Modal, ActivityIndicator, Text, View, Platform } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { Palette } from "@/constants/theme"
+import { usePalette } from "@/constants/theme"
 import ConfirmationModal from "@/shared/components/ConfirmationModal"
 
 interface Props {
@@ -59,6 +59,7 @@ export default function DivisionConfirmDialogs({
   generateRondasIsPending,
   assignCampeonIsPending,
 }: Props) {
+  const Palette = usePalette()
   const insets = useSafeAreaInsets()
   const bottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 32 : 0)
 

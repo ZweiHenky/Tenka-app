@@ -4,7 +4,7 @@ import { MaterialIcons } from "@expo/vector-icons"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import { SelectField } from "@/shared/components/SelectField"
 import { useToast } from "@/shared/components/Toast"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import { useCreateJornadaPartido, useJornadaPartidoOptions } from "../hooks/usePartidos"
 
 interface Props {
@@ -24,6 +24,7 @@ function dateName(fecha: string): string {
 }
 
 export default function AddJornadaPartidoSheet({ visible, jornadaId, divisionId, leagueId, onClose }: Props) {
+  const Palette = usePalette()
   const toast = useToast()
   const optionsQuery = useJornadaPartidoOptions(jornadaId, visible)
   const createPartido = useCreateJornadaPartido()
@@ -106,7 +107,7 @@ export default function AddJornadaPartidoSheet({ visible, jornadaId, divisionId,
         <View style={{ gap: Gap.md }}>
           <Text style={{ color: Palette.textSecondary }}>{optionsQuery.error.message}</Text>
           <TouchableOpacity onPress={() => optionsQuery.refetch()} style={[buttonStyle, { backgroundColor: Palette.cyan }]}>
-            <Text style={{ color: Palette.black, fontFamily: Fonts.semiBold }}>Reintentar</Text>
+            <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold }}>Reintentar</Text>
           </TouchableOpacity>
         </View>
       ) : options?.recomendacion === "MANUAL" ? (
@@ -151,7 +152,7 @@ export default function AddJornadaPartidoSheet({ visible, jornadaId, divisionId,
           ) : null}
 
           <TouchableOpacity disabled={createPartido.isPending || !selectedSlot} onPress={handleSubmit} style={[buttonStyle, { backgroundColor: selectedSlot ? Palette.cyan : Palette.surfaceLight, opacity: createPartido.isPending ? 0.7 : 1 }]}> 
-            {createPartido.isPending ? <ActivityIndicator color={Palette.black} /> : <Text style={{ color: selectedSlot ? Palette.black : Palette.textMuted, fontFamily: Fonts.semiBold }}>Confirmar partido</Text>}
+            {createPartido.isPending ? <ActivityIndicator color={Palette.onAccent} /> : <Text style={{ color: selectedSlot ? Palette.onAccent : Palette.textMuted, fontFamily: Fonts.semiBold }}>Confirmar partido</Text>}
           </TouchableOpacity>
         </>
       ) : null}

@@ -30,6 +30,7 @@ export function canStartGooglePlaySandboxPurchase(input: {
   catalogPurchasesEnabled: boolean
   activeCheckoutRecovered: boolean
   activeCheckoutExists: boolean
+  activeChangeExists: boolean
   prerequisitesReady: boolean
 }): boolean {
   return input.runtimeEligible
@@ -38,5 +39,6 @@ export function canStartGooglePlaySandboxPurchase(input: {
     && input.catalogPurchasesEnabled
     && input.activeCheckoutRecovered
     && !input.activeCheckoutExists
+    && !input.activeChangeExists
     && input.prerequisitesReady
 }

@@ -25,8 +25,8 @@ const variants = {
     capacity: 2, storeProductId: "tenka_capacity_2:monthly",
   },
   targetVariant: {
-    variantId: "target", logicalProductId: "tenka_capacity_4", billingInterval: "ANNUAL",
-    capacity: 4, storeProductId: "tenka_capacity_4:annual",
+    variantId: "target", logicalProductId: "tenka_capacity_4", billingInterval: "MONTHLY",
+    capacity: 4, storeProductId: "tenka_capacity_4:monthly",
   },
 }
 
@@ -34,8 +34,8 @@ function execution(step: "FIRST" | "FINAL") {
   return {
     operation: { id: "operation-1", version: 2 },
     attempt: {
-      id: "attempt-1", offeringId: "capacity_4", packageId: "$rc_annual",
-      productIdentifier: "tenka_capacity_4:annual", billingInterval: "ANNUAL",
+      id: "attempt-1", offeringId: "capacity_4", packageId: "$rc_monthly",
+      productIdentifier: "tenka_capacity_4:monthly", billingInterval: "MONTHLY", targetCapacity: 4,
     },
     instruction: {
       step,
@@ -63,6 +63,17 @@ function setup(enabled = true) {
 }
 
 describe("useGooglePlayProductChange", () => {
+  it("rejects a backend target above 10 before opening Google Play", async () => {
+    const oversized = execution("FIRST")
+    oversized.instruction.targetVariant = { ...oversized.instruction.targetVariant, capacity: 11 }
+    mocks.confirmFirstChangeStep.mockResolvedValue(oversized)
+    const { result } = setup()
+    await act(async () => {
+      await expect(result.current.mutateAsync({ step: "FIRST", targetVariantId: "target", expectedSourceVariantId: "source", previewFingerprint: "fingerprint" })).rejects.toMatchObject({ code: "FAILED" })
+    })
+    expect(mocks.purchasePackageChange).not.toHaveBeenCalled()
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.purchasePackageChange.mockResolvedValue(undefined)
@@ -88,8 +99,8 @@ describe("useGooglePlayProductChange", () => {
       oldProductIdentifier: "tenka_capacity_2:monthly",
       replacementMode: "CHARGE_PRORATED_PRICE",
       selection: {
-        offeringId: "capacity_4", packageId: "$rc_annual",
-        productIdentifier: "tenka_capacity_4:annual", subscriptionPeriod: "P1Y",
+        offeringId: "capacity_4", packageId: "$rc_monthly",
+        productIdentifier: "tenka_capacity_4:monthly", subscriptionPeriod: "P1M",
       },
     }))
     expect(mocks.reportCheckoutOutcome).toHaveBeenCalledWith("attempt-1", "SDK_CONFIRMED")
@@ -97,24 +108,47 @@ describe("useGooglePlayProductChange", () => {
     expect(invalidate).toHaveBeenCalledTimes(4)
   })
 
-  it("uses the durable FINAL instruction and DEFERRED mode", async () => {
+  it("blocks periodicity final steps before backend or native I/O", async () => {
     mocks.confirmFinalChangeStep.mockResolvedValue(execution("FINAL"))
     const { result } = setup()
 
     await act(async () => {
-      await result.current.mutateAsync({ step: "FINAL", operationId: "operation-1", expectedVersion: 7 })
+      await expect(result.current.mutateAsync({ step: "FINAL", operationId: "operation-1", expectedVersion: 7 })).rejects.toMatchObject({ code: "DISABLED" })
     })
 
-    expect(mocks.confirmFinalChangeStep).toHaveBeenCalledWith("operation-1", 7)
-    expect(mocks.purchasePackageChange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      replacementMode: "DEFERRED",
-    }))
+    expect(mocks.confirmFinalChangeStep).not.toHaveBeenCalled()
+    expect(mocks.purchasePackageChange).not.toHaveBeenCalled()
+  })
+
+  it("confirms a capacity reduction once with DEFERRED and the selected renewal divisions", async () => {
+    const response = execution("FIRST")
+    response.instruction.replacementMode = "DEFERRED"
+    mocks.confirmFirstChangeStep.mockResolvedValue(response)
+    const { result } = setup()
+    await act(async () => {
+      await result.current.mutateAsync({ step: "FIRST", targetVariantId: "target", expectedSourceVariantId: "source",
+        previewFingerprint: "fingerprint", replacementMode: "DEFERRED", renewalDivisionIds: ["division-b", "division-c"] })
+    })
+    expect(mocks.confirmFirstChangeStep).toHaveBeenCalledWith(expect.objectContaining({ renewalDivisionIds: ["division-b", "division-c"] }))
+    expect(mocks.purchasePackageChange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ replacementMode: "DEFERRED" }))
+    expect(mocks.confirmFinalChangeStep).not.toHaveBeenCalled()
   })
 
   it("does no backend or native I/O until explicitly invoked", () => {
     setup()
     expect(mocks.confirmFirstChangeStep).not.toHaveBeenCalled()
     expect(mocks.confirmFinalChangeStep).not.toHaveBeenCalled()
+    expect(mocks.purchasePackageChange).not.toHaveBeenCalled()
+  })
+
+  it.each(["QUARTERLY", "ANNUAL"])("rejects an old server instruction for %s before opening Google Play", async (billingInterval) => {
+    const response = execution("FIRST")
+    response.instruction.targetVariant = { ...response.instruction.targetVariant, billingInterval }
+    mocks.confirmFirstChangeStep.mockResolvedValue(response)
+    const { result } = setup()
+    await act(async () => {
+      await expect(result.current.mutateAsync({ step: "FIRST", targetVariantId: "target", expectedSourceVariantId: "source", previewFingerprint: "fingerprint" })).rejects.toMatchObject({ code: "FAILED" })
+    })
     expect(mocks.purchasePackageChange).not.toHaveBeenCalled()
   })
 
@@ -139,9 +173,9 @@ describe("useGooglePlayProductChange", () => {
       await expect(result.current.mutateAsync({
         step: "FIRST", targetVariantId: "target", expectedSourceVariantId: "source",
         previewFingerprint: "fingerprint",
-      })).resolves.toEqual({ status: "CONFIRMATION_AMBIGUOUS" })
+      })).resolves.toEqual({ status: "CONFIRMATION_AMBIGUOUS", nativeErrorCode: "10" })
     })
-    expect(mocks.reportCheckoutOutcome).toHaveBeenCalledWith("attempt-1", "CONFIRMATION_AMBIGUOUS")
+    expect(mocks.reportCheckoutOutcome).toHaveBeenCalledWith("attempt-1", "CONFIRMATION_AMBIGUOUS", "10", undefined)
     expect(mocks.sync).toHaveBeenCalledWith("attempt-1")
   })
 

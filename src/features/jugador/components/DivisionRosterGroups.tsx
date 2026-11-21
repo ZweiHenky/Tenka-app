@@ -1,6 +1,6 @@
 import { Image, Text, TouchableOpacity, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import { POSICIONES_JUGADOR, type DivisionJugador } from "@/domain/interfaces/player"
 import { groupDivisionRoster, type RosterGroupKey } from "@/features/jugador/utils/rosterGroups"
 
@@ -21,6 +21,7 @@ interface Props {
 }
 
 export default function DivisionRosterGroups({ players, onPlayerPress }: Props) {
+  const Palette = usePalette()
   return (
     <View style={{ gap: Gap.sm }}>
       {groupDivisionRoster(players).map((group) => (

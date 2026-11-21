@@ -12,7 +12,7 @@ import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
 import type { TourStep } from "@wrack/react-native-tour-guide";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme";
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme";
 import {
   useMyProfile,
   useUpdateMyProfile,
@@ -33,6 +33,7 @@ function formatPosicion(posicion: string) {
 }
 
 function ProfileCard({ jugador }: { jugador: Jugador }) {
+  const Palette = usePalette()
   return (
     <View
       style={{
@@ -106,6 +107,7 @@ function ProfileCard({ jugador }: { jugador: Jugador }) {
 }
 
 function EquiposSection({ jugador }: { jugador: Jugador }) {
+  const Palette = usePalette()
   const guard = useNavGuard();
   const equipos = jugador.equipos ?? [];
   if (equipos.length === 0) return null;
@@ -183,6 +185,7 @@ function EquiposSection({ jugador }: { jugador: Jugador }) {
 }
 
 export default function MyProfileScreen() {
+  const Palette = usePalette()
   const toast = useToast();
   const guard = useNavGuard();
   const { data: session, isPending: sessionPending } = authClient.useSession();
@@ -245,7 +248,7 @@ export default function MyProfileScreen() {
               tooltipPosition: "bottom",
             },
           ],
-          tourConfig({ tourId: "player-profile-create-v1", insets }),
+          tourConfig({ palette: Palette, tourId: "player-profile-create-v1", insets }),
         );
       };
       init();
@@ -318,6 +321,7 @@ export default function MyProfileScreen() {
             teamStep,
           ],
           tourConfig({
+            palette: Palette,
             tourId: "player-profile-management-v1",
             insets,
             getCurrentScrollOffset: () => scrollOffsetRef.current,
@@ -335,6 +339,7 @@ export default function MyProfileScreen() {
     startTour,
     insets,
     managementTargetsReady,
+    Palette,
   ]);
 
   const handleRefresh = async () => {
@@ -439,7 +444,7 @@ export default function MyProfileScreen() {
           >
             <Text
               style={{
-                color: Palette.black,
+                color: Palette.onAccent,
                 fontFamily: Fonts.semiBold,
                 fontSize: 15,
               }}
@@ -505,7 +510,7 @@ export default function MyProfileScreen() {
           >
             <Text
               style={{
-                color: Palette.black,
+                color: Palette.onAccent,
                 fontFamily: Fonts.semiBold,
                 fontSize: 15,
               }}
@@ -528,7 +533,7 @@ export default function MyProfileScreen() {
             onPress: () =>
               guard(() => router.push({ pathname: "/(drawer)/my-profile/form" })),
             bg: Palette.cyan,
-            color: Palette.black,
+            color: Palette.onAccent,
             ref: editBtnRef,
           },
         ]}

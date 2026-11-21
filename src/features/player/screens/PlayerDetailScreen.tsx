@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, Image, ActivityIndicator } from "react-na
 import { router, useLocalSearchParams } from "expo-router"
 import { MaterialIcons } from "@expo/vector-icons"
 import { useQuery } from "@tanstack/react-query"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import LogoImage from "@/shared/components/LogoImage"
 import { POSICIONES_JUGADOR } from "@/domain/interfaces/player"
 import { useJugador } from "@/features/jugador/hooks/useJugadores"
@@ -23,6 +23,7 @@ function formatPosicion(posicion: string) {
 }
 
 export default function PlayerDetailScreen() {
+  const Palette = usePalette()
   const guard = useNavGuard()
   const openRoute = useHistoryAwareNavigation()
   const { id, returnTeamId, returnDivisionId } = useLocalSearchParams<{
@@ -161,10 +162,12 @@ export default function PlayerDetailScreen() {
 }
 
 function Divider() {
+  const Palette = usePalette()
   return <View style={{ height: 1, backgroundColor: Palette.border }} />
 }
 
 function InfoRow({ icon, label, value, muted }: { icon: keyof typeof MaterialIcons.glyphMap; label: string; value: string; muted?: boolean }) {
+  const Palette = usePalette()
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}>
       <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>

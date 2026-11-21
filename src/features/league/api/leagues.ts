@@ -31,7 +31,7 @@ export interface PublicLeagueListDto {
   logo: string | null
   cancha: string | null
   ubicacionId: string
-  ubicacion?: { nombreCompleto: string }
+  ubicacion?: { nombreCompleto: string; lat?: number; lng?: number }
   distanceKm?: number
   divisiones: {
     id: string

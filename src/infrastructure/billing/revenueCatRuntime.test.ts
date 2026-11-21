@@ -32,6 +32,7 @@ function setup(initialAppUserId: string | null = null) {
       return Promise.resolve({})
     }),
     getOfferings: vi.fn().mockResolvedValue({ all: {}, current: null } as unknown as PurchasesOfferings),
+    restorePurchases: vi.fn().mockResolvedValue({} as CustomerInfo),
     purchasePackage: vi.fn().mockResolvedValue({ productIdentifier: "product-1" } as MakePurchaseResult),
     purchasePackageChange: vi.fn().mockResolvedValue({ productIdentifier: "product-1" } as MakePurchaseResult),
     addCustomerInfoUpdateListener: vi.fn((listener) => { listeners.add(listener) }),
@@ -41,6 +42,16 @@ function setup(initialAppUserId: string | null = null) {
 }
 
 describe("RevenueCat identity runtime", () => {
+  it("restores only for the attached canonical account", async () => {
+    const { gateway, runtime } = setup()
+    await expect(runtime.restorePurchases("billing_account-a")).rejects.toBeInstanceOf(RevenueCatRuntimeError)
+    expect(gateway.restorePurchases).not.toHaveBeenCalled()
+    await runtime.attach({ apiKey: "appl_public", appUserId: "billing_account-a", logLevel: "WARN" })
+    await runtime.restorePurchases("billing_account-a")
+    expect(gateway.restorePurchases).toHaveBeenCalledOnce()
+    runtime.detach()
+    await expect(runtime.restorePurchases("billing_account-a")).rejects.toBeInstanceOf(RevenueCatRuntimeError)
+  })
   it("configures for the first time with a canonical identity", async () => {
     const { gateway, runtime } = setup()
 

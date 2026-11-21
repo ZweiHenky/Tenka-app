@@ -26,6 +26,7 @@ vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 10, bottom: 20, left: 0, right: 0 }),
 }))
 vi.mock("@/constants/theme", () => ({
+  usePalette: () => ({ surface: "surface", text: "text", textSecondary: "secondary", onAccent: "black", cyan: "cyan", textMuted: "muted" }),
   Palette: { surface: "surface", text: "text", textSecondary: "secondary", black: "black", cyan: "cyan", textMuted: "muted" },
   Radius: { lg: 12 },
 }))

@@ -8,7 +8,7 @@ import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useQuery } from "@tanstack/react-query"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import LogoImage from "@/shared/components/LogoImage"
 import { useTeam } from "@/features/team/hooks/useTeams"
 import { useAssignJugadorToTeam, useBuscarJugadorParaEquipo, useRemoveJugadorFromTeam, useUpdateJugador, useJugadores } from "@/features/jugador/hooks/useJugadores"
@@ -28,6 +28,7 @@ import TeamAchievementsList from "@/features/team/components/TeamAchievementsLis
 import { useCampeonatosEquipo } from "@/features/division-campeon/hooks/useDivisionCampeon"
 import { useToast } from "@/shared/components/Toast"
 import TeamDetailHeaderCard from "@/features/team/components/TeamDetailHeaderCard"
+import AdBanner from "@/features/ads/AdBanner"
 import { useNavGuard } from "@/shared/hooks/useNavGuard"
 import { parseDorsal } from "@/features/jugador/utils/dorsal"
 
@@ -41,6 +42,7 @@ function formatPosicion(posicion: string) {
 }
 
 export default function TeamDetailScreen() {
+  const Palette = usePalette()
   const toast = useToast()
   const guard = useNavGuard()
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -130,10 +132,10 @@ export default function TeamDetailScreen() {
         spotlightPadding: 8,
         tooltipPosition: "bottom",
       })
-      startTour(steps, tourConfig({ tourId: "team-detail-v1", insets, getCurrentScrollOffset: () => scrollOffsetRef.current }))
+      startTour(steps, tourConfig({ palette: Palette, tourId: "team-detail-v1", insets, getCurrentScrollOffset: () => scrollOffsetRef.current }))
     }
     init()
-  }, [isFocused, isLoading, error, team, session?.user, tab, blocked, jugadores.length, firstPlayerReady, startTour, endTour, insets])
+  }, [isFocused, isLoading, error, team, session?.user, tab, blocked, jugadores.length, firstPlayerReady, startTour, endTour, insets, Palette])
 
   useEffect(() => {
     if (!countryPickerOpen || countryCatalogRequestedRef.current) return
@@ -298,6 +300,7 @@ export default function TeamDetailScreen() {
       <PullToRefresh scrollRef={scrollRef} onScroll={(e) => { scrollOffsetRef.current = e.nativeEvent.contentOffset.y }} refreshing={refreshing} onRefresh={handleRefresh}>
         <View style={{ padding: Pad.xl, gap: Gap.lg, paddingBottom: 48 }}>
           <TeamDetailHeaderCard nombre={team.nombre} logo={team.logo} codigo={team.codigo} />
+          <AdBanner />
           <View ref={tabBarRef}>
              <TabBar
                tabs={[{ key: "jugadores", label: "Jugadores" }, { key: "divisiones", label: "Divisiones" }, { key: "logros", label: "Logros" }]}
@@ -311,7 +314,7 @@ export default function TeamDetailScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Text style={{ color: Palette.textSecondary, fontSize: 12, fontFamily: Fonts.semiBold, textTransform: "uppercase", letterSpacing: 0.5 }}>Jugadores</Text>
                <TouchableOpacity ref={newPlayerBtnRef} accessibilityRole="button" accessibilityLabel="Buscar jugador" onPress={() => setSearchOpen(true)} style={{ backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingVertical: Pad.sm, paddingHorizontal: Pad.md }}>
-                 <Text style={{ color: Palette.black, fontFamily: Fonts.semiBold, fontSize: 12 }}>Buscar jugador</Text>
+                 <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold, fontSize: 12 }}>Buscar jugador</Text>
               </TouchableOpacity>
             </View>
            <Text style={{ color: Palette.textMuted, fontSize: 12 }}>Cada dorsal pertenece únicamente a este equipo</Text>
@@ -443,7 +446,7 @@ export default function TeamDetailScreen() {
              onPress={handleSearch}
              style={{ minHeight: 48, borderRadius: Radius.md, backgroundColor: Palette.cyan, alignItems: "center", justifyContent: "center", opacity: buscarJugador.isPending ? 0.6 : 1 }}
            >
-             {buscarJugador.isPending ? <ActivityIndicator size="small" color={Palette.black} /> : <Text style={{ color: Palette.black, fontFamily: Fonts.semiBold }}>Buscar</Text>}
+              {buscarJugador.isPending ? <ActivityIndicator size="small" color={Palette.onAccent} /> : <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold }}>Buscar</Text>}
            </TouchableOpacity>
          </View>
 
@@ -462,7 +465,7 @@ export default function TeamDetailScreen() {
                    <Text style={{ color: Palette.cyan, fontFamily: Fonts.medium }}>Este jugador ya pertenece al equipo · Dorsal #{foundPlayer.dorsal ?? "-"}</Text>
                  </View>
                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Jugador ya agregado al equipo" accessibilityState={{ disabled: true }} disabled style={{ minHeight: 48, borderRadius: Radius.md, backgroundColor: Palette.cyan, alignItems: "center", justifyContent: "center", opacity: 0.45 }}>
-                   <Text style={{ color: Palette.black, fontFamily: Fonts.semiBold }}>Agregar al equipo</Text>
+                    <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold }}>Agregar al equipo</Text>
                  </TouchableOpacity>
                </>
              ) : (
@@ -490,7 +493,7 @@ export default function TeamDetailScreen() {
                    onPress={handleAssign}
                    style={{ minHeight: 48, borderRadius: Radius.md, backgroundColor: Palette.cyan, alignItems: "center", justifyContent: "center", opacity: assignJugador.isPending ? 0.6 : 1 }}
                  >
-                   {assignJugador.isPending ? <ActivityIndicator size="small" color={Palette.black} /> : <Text style={{ color: Palette.black, fontFamily: Fonts.semiBold }}>Agregar al equipo</Text>}
+                    {assignJugador.isPending ? <ActivityIndicator size="small" color={Palette.onAccent} /> : <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold }}>Agregar al equipo</Text>}
                  </TouchableOpacity>
                </>
              )}
@@ -537,7 +540,7 @@ export default function TeamDetailScreen() {
              onPress={handleUpdateDorsal}
              style={{ minHeight: 48, borderRadius: Radius.md, backgroundColor: Palette.cyan, alignItems: "center", justifyContent: "center", opacity: updateJugador.isPending ? 0.6 : 1 }}
            >
-             {updateJugador.isPending ? <ActivityIndicator size="small" color={Palette.black} /> : <Text style={{ color: Palette.black, fontFamily: Fonts.semiBold }}>Guardar dorsal</Text>}
+              {updateJugador.isPending ? <ActivityIndicator size="small" color={Palette.onAccent} /> : <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold }}>Guardar dorsal</Text>}
            </TouchableOpacity>
            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancelar edición de dorsal" disabled={updateJugador.isPending} onPress={closeDorsalEditor} style={{ minHeight: 48, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, alignItems: "center", justifyContent: "center", opacity: updateJugador.isPending ? 0.5 : 1 }}>
              <Text style={{ color: Palette.textSecondary, fontFamily: Fonts.medium }}>Cancelar</Text>

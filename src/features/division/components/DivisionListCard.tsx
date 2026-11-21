@@ -1,7 +1,7 @@
 import type { RefObject } from "react"
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 
 interface DivisionItem {
   id: string
@@ -16,6 +16,7 @@ interface CategoriaItem {
 
 interface Props {
   divisions: DivisionItem[]
+  divisionLimit?: number | null
   categorias: CategoriaItem[]
   onNavigate: (id: string) => void
   onEdit: (division: DivisionItem) => void
@@ -27,14 +28,17 @@ interface Props {
   onFirstDivisionLayout?: () => void
 }
 
-export default function DivisionListCard({ divisions, categorias, onNavigate, onEdit, onDelete, onAdd, addButtonRef, firstDivisionRef, onAddButtonLayout, onFirstDivisionLayout }: Props) {
+export default function DivisionListCard({ divisions, divisionLimit, categorias, onNavigate, onEdit, onDelete, onAdd, addButtonRef, firstDivisionRef, onAddButtonLayout, onFirstDivisionLayout }: Props) {
+  const Palette = usePalette()
   return (
     <View style={{ gap: Gap.md }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: Pad.sm, borderBottomWidth: 1, borderBottomColor: Palette.border }}>
-        <Text style={{ fontSize: 15, fontFamily: Fonts.semiBold, color: Palette.text }}>Divisiones ({divisions.length})</Text>
+        <Text style={{ flex: 1, flexShrink: 1, marginRight: Gap.sm, fontSize: 15, fontFamily: Fonts.semiBold, color: Palette.text }}>
+          Divisiones {divisions.length}{divisionLimit === undefined ? "" : `/${divisionLimit === null ? "Ilimitado" : divisionLimit}`}
+        </Text>
         <TouchableOpacity ref={addButtonRef} onLayout={onAddButtonLayout} onPress={onAdd} accessibilityRole="button" accessibilityLabel="Nueva división" style={{ height: 36, paddingHorizontal: Pad.md, borderRadius: Radius.md, backgroundColor: Palette.cyan, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Gap.micro }}>
-          <MaterialIcons name="add" size={16} color={Palette.black} />
-          <Text style={{ color: Palette.black, fontSize: 12, fontFamily: Fonts.semiBold }}>Nueva división</Text>
+          <MaterialIcons name="add" size={16} color={Palette.onAccent} />
+          <Text style={{ color: Palette.onAccent, fontSize: 12, fontFamily: Fonts.semiBold }}>Nueva división</Text>
         </TouchableOpacity>
       </View>
       {divisions.length === 0 ? (
@@ -42,7 +46,7 @@ export default function DivisionListCard({ divisions, categorias, onNavigate, on
           <MaterialIcons name="sports-soccer" size={48} color={Palette.textMuted} />
           <Text style={{ color: Palette.textMuted, fontSize: 14, fontFamily: Fonts.sans, textAlign: "center" }}>Esta liga no tiene divisiones</Text>
           <TouchableOpacity onPress={onAdd} style={{ backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingHorizontal: Pad.base, paddingVertical: Pad.sm }}>
-            <Text style={{ color: Palette.black, fontSize: 13, fontFamily: Fonts.semiBold }}>Crear primera división</Text>
+            <Text style={{ color: Palette.onAccent, fontSize: 13, fontFamily: Fonts.semiBold }}>Crear primera división</Text>
           </TouchableOpacity>
         </View>
       ) : (

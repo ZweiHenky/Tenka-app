@@ -27,6 +27,9 @@ export interface TipoCompetenciaRef {
 
 export type ManagementAccess = "FULL" | "LIMITED_SETUP" | "READ_ONLY" | "BLOCKED"
 export type ManagementReason =
+  | "SELECTION_REQUIRED"
+  | "OUTSIDE_PLAN"
+  | "PLAN_1"
   | "ADMIN"
   | "ENTERPRISE"
   | "PAID_ASSIGNED"
@@ -108,6 +111,7 @@ export interface LeagueRule {
 }
 
 export interface League {
+  adCoverage?: { adsSuppressed: boolean; validUntil: string | null }
   id: string
   nombre: string
   descripcion: string
@@ -166,7 +170,22 @@ export interface CreateLeagueInput {
   ubicacionId: string
 }
 
+export interface DivisionPrizeInput {
+  tipo: "POSICION" | "GOLEADOR"
+  /** 1–3 para lugares; 0 para goleador. */
+  posicion: number
+  titulo: string
+  monto?: number | null
+  descripcion?: string | null
+}
+
+export interface DivisionPrize extends Omit<DivisionPrizeInput, "monto"> {
+  id: string
+  monto?: string | number | null
+}
+
 export interface Division {
+  premios?: DivisionPrize[]
   id: string
   nombre: string
   maxEquipos: number
@@ -209,6 +228,7 @@ export interface Division {
 }
 
 export interface CreateDivisionInput {
+  premios?: DivisionPrizeInput[]
   nombre: string
   maxEquipos: number
   arbitraje: number

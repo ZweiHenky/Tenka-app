@@ -1,7 +1,7 @@
 import { View, Text, TouchableOpacity, Keyboard, Platform, ActivityIndicator } from "react-native"
 import { useCallback, useEffect, useRef, useState } from "react"
 import GooglePlacesTextInput, { type GooglePlacesTextInputRef, type Place, type PlaceDetailsFields } from "react-native-google-places-textinput"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import { env } from "@/infrastructure/config/env"
 import { resolveGooglePlacesConfig } from "@/infrastructure/config/google-places"
 import AppBottomSheetModal from "./AppBottomSheetModal"
@@ -63,10 +63,11 @@ async function fetchDetails(placeId: string, apiKey: string, applicationHeaders?
 }
 
 function extractComp(components: AddressComponent[], type: string): string {
-  return components.find((component) => component.types?.includes(type))?.longText ?? ""
+  return components.find((component) => component.types?.includes(type))?.longText?.trim() ?? ""
 }
 
 export default function LocationPickerModal({ visible, currentText, onSelect, onClose }: Props) {
+  const Palette = usePalette()
   const [keyboardH, setKeyboardH] = useState(0)
   const [selecting, setSelecting] = useState(false)
   const [error, setError] = useState("")
@@ -129,8 +130,8 @@ export default function LocationPickerModal({ visible, currentText, onSelect, on
       }
 
       const ac = details.addressComponents || []
-      const estado = extractComp(ac, "administrative_area_level_1")
-      const municipio = extractComp(ac, "locality") || extractComp(ac, "administrative_area_level_2")
+      const estado = extractComp(ac, "administrative_area_level_1") || "No disponible"
+      const municipio = extractComp(ac, "locality") || extractComp(ac, "administrative_area_level_2") || "No disponible"
       const lat = details.location?.latitude
       const lng = details.location?.longitude
 
@@ -177,7 +178,8 @@ export default function LocationPickerModal({ visible, currentText, onSelect, on
           }}
           style={{
             input: {
-              color: Palette.black,
+              color: Palette.text,
+              backgroundColor: Palette.surfaceLight,
               fontSize: 15,
             },
             placeholder: { color: Palette.textMuted },

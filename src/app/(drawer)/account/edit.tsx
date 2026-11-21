@@ -12,7 +12,7 @@ import { getAuthErrorMessage } from "@/infrastructure/auth/errors"
 import { uploadToCloudinary } from "@/infrastructure/cloudinary/upload"
 import { api } from "@/infrastructure/api/client"
 import { useToast } from "@/shared/components/Toast"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import CustomHeader from "@/shared/components/CustomHeader"
 import { getRetryAfterSeconds, isRateLimitError } from "@/infrastructure/api/rate-limit"
 
@@ -23,6 +23,7 @@ const PAISES_COMUNES: CountryCode[] = [
 ]
 
 export default function AccountEditScreen() {
+  const Palette = usePalette()
   const toast = useToast()
   const { data: session, refetch: refetchSession } = authClient.useSession()
   const user = session?.user
@@ -270,9 +271,9 @@ export default function AccountEditScreen() {
                     style={{ backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingVertical: Pad.md, alignItems: "center", opacity: sendingOtp || resendCountdown > 0 ? 0.5 : 1 }}
                   >
                     {sendingOtp ? (
-                      <ActivityIndicator size="small" color={Palette.black} />
+                      <ActivityIndicator size="small" color={Palette.onAccent} />
                     ) : (
-                      <Text style={{ color: Palette.black, fontWeight: "700", fontSize: 15 }}>{resendCountdown > 0 ? `Enviar en ${resendCountdown}s` : "Enviar código"}</Text>
+                      <Text style={{ color: Palette.onAccent, fontWeight: "700", fontSize: 15 }}>{resendCountdown > 0 ? `Enviar en ${resendCountdown}s` : "Enviar código"}</Text>
                     )}
                   </TouchableOpacity>
                 </View>
@@ -294,9 +295,9 @@ export default function AccountEditScreen() {
                       style={{ backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingVertical: Pad.md, paddingHorizontal: Pad.lg, alignItems: "center", opacity: verifyingOtp || verifyCountdown > 0 ? 0.5 : 1 }}
                     >
                       {verifyingOtp ? (
-                        <ActivityIndicator size="small" color={Palette.black} />
+                        <ActivityIndicator size="small" color={Palette.onAccent} />
                       ) : (
-                        <Text style={{ color: Palette.black, fontWeight: "700", fontSize: 15 }}>{verifyCountdown > 0 ? `${verifyCountdown}s` : "Verificar"}</Text>
+                        <Text style={{ color: Palette.onAccent, fontWeight: "700", fontSize: 15 }}>{verifyCountdown > 0 ? `${verifyCountdown}s` : "Verificar"}</Text>
                       )}
                     </TouchableOpacity>
                   </View>
@@ -333,9 +334,9 @@ export default function AccountEditScreen() {
             style={{ flex: 1, paddingVertical: Pad.md, borderRadius: Radius.md, backgroundColor: Palette.cyan, alignItems: "center", opacity: (!canSave || saving) ? 0.5 : 1 }}
           >
             {saving ? (
-              <ActivityIndicator size="small" color={Palette.black} />
+              <ActivityIndicator size="small" color={Palette.onAccent} />
             ) : (
-              <Text style={{ color: Palette.black, fontWeight: "700", fontSize: 15 }}>Guardar</Text>
+              <Text style={{ color: Palette.onAccent, fontWeight: "700", fontSize: 15 }}>Guardar</Text>
             )}
           </TouchableOpacity>
         </View>

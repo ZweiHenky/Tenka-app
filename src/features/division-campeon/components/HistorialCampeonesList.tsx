@@ -1,6 +1,6 @@
 import { Text, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import LogoImage from "@/shared/components/LogoImage"
 import { formatMonthYear } from "@/shared/utils/date-time"
 import type { CampeonHistorial } from "@/features/division-campeon/api/divisionCampeon"
@@ -16,6 +16,7 @@ interface Props {
  * de un vistazo cuando los dos están en la misma pantalla.
  */
 export default function HistorialCampeonesList({ titulos }: Props) {
+  const Palette = usePalette()
   if (titulos.length === 0) return null
 
   return (

@@ -1,5 +1,5 @@
 import { ScrollView, TouchableOpacity, Text } from "react-native"
-import { Palette, Fonts, Pad, Radius, Gap } from "@/constants/theme"
+import { usePalette, Fonts, Pad, Radius, Gap } from "@/constants/theme"
 
 export interface Tab {
   key: string
@@ -14,6 +14,7 @@ interface TabBarProps {
 }
 
 export function TabBar({ tabs, activeTab, onTabChange, stretch = false }: TabBarProps) {
+  const Palette = usePalette()
   return (
     <ScrollView
       horizontal
@@ -41,7 +42,7 @@ export function TabBar({ tabs, activeTab, onTabChange, stretch = false }: TabBar
               style={{
                 fontSize: 13,
                 fontFamily: Fonts.semiBold,
-                color: isActive ? Palette.black : Palette.textSecondary,
+                color: isActive ? Palette.onAccent : Palette.textSecondary,
               }}
             >
               {tab.label}

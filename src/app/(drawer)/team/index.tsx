@@ -1,11 +1,12 @@
-import { useState, useCallback, useRef, useEffect } from "react"
+import { Fragment, useState, useCallback, useRef, useEffect } from "react"
+import AdBanner from "@/features/ads/AdBanner"
 import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native"
 import { router, useIsFocused } from "expo-router"
 import { useTourGuide } from "@wrack/react-native-tour-guide"
 import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
 import QRCode from "react-native-qrcode-svg"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { Radius, Pad, Gap, Palette } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette } from "@/constants/theme"
 import { useUserTeams, useDeleteTeam } from "@/features/team/hooks/useTeams"
 import { authClient } from "@/infrastructure/auth/client"
 import TeamCard from "@/features/team/components/TeamCard"
@@ -26,6 +27,7 @@ import { quotaExhaustedMessage, quotaIsExhausted } from "@/features/users/quota"
 import AccountQuotaStatus from "@/features/users/components/AccountQuotaStatus"
 
 export default function TeamScreen() {
+  const Palette = usePalette()
   const toast = useToast()
   const guard = useNavGuard()
   const { data: session } = authClient.useSession()
@@ -116,12 +118,12 @@ export default function TeamScreen() {
             tooltipPosition: "bottom",
           },
         ],
-        tourConfig({ tourId: "team-create-v1", insets })
+        tourConfig({ palette: Palette, tourId: "team-create-v1", insets })
       )
       hasSeenCreateTour.current = true
     }
     init()
-  }, [isFocused, isLoading, teams.length, startTour, insets, canCreate])
+  }, [isFocused, isLoading, teams.length, startTour, insets, canCreate, Palette])
 
   useEffect(() => {
     if (hasSeenManagementTour.current) return
@@ -160,6 +162,7 @@ export default function TeamScreen() {
           },
         ],
         tourConfig({
+          palette: Palette,
           tourId: "team-management-v1",
           insets,
           scrollRef: scrollViewRef,
@@ -169,12 +172,12 @@ export default function TeamScreen() {
       hasSeenManagementTour.current = true
     }
     init()
-  }, [isFocused, isLoading, teams.length, firstCardReady, startTour, insets])
+  }, [isFocused, isLoading, teams.length, firstCardReady, startTour, insets, Palette])
 
   if (isLoading) {
     return (
       <View style={{ flex: 1, backgroundColor: Palette.black }}>
-        <CustomHeader title="Equipo" rightActions={canCreate ? [{ icon: "add", onPress: openCreate, bg: Palette.cyan, color: Palette.black, ref: addButtonRef }] : []} />
+        <CustomHeader title="Equipo" rightActions={canCreate ? [{ icon: "add", onPress: openCreate, bg: Palette.cyan, color: Palette.onAccent, ref: addButtonRef }] : []} />
         <LoadingScreen />
       </View>
     )
@@ -183,7 +186,7 @@ export default function TeamScreen() {
   return (
     <AuthGate>
       <View style={{ flex: 1, backgroundColor: Palette.black }}>
-        <CustomHeader title="Equipo" rightActions={canCreate ? [{ icon: "add", onPress: openCreate, bg: Palette.cyan, color: Palette.black, ref: addButtonRef }] : []} />
+        <CustomHeader title="Equipo" rightActions={canCreate ? [{ icon: "add", onPress: openCreate, bg: Palette.cyan, color: Palette.onAccent, ref: addButtonRef }] : []} />
         <PullToRefresh scrollRef={scrollViewRef} onScroll={(e) => { scrollOffsetRef.current = e.nativeEvent.contentOffset.y }} onRefresh={handleRefresh} refreshing={refreshing}>
           <View style={{ paddingHorizontal: Pad.xl, paddingTop: Gap.base, paddingBottom: 48, gap: Gap.md }}>
           <AccountQuotaStatus quota={quota} resources={["teams"]} />
@@ -208,10 +211,12 @@ export default function TeamScreen() {
                   editButtonRef={index === 0 ? editButtonRef : undefined}
                 />
               )
-              if (index === 0) {
-                return <View key={t.id} ref={firstCardRef} onLayout={() => setFirstCardReady(true)}>{card}</View>
-              }
-              return card
+              return (
+                <Fragment key={t.id}>
+                  {index === 0 ? <View ref={firstCardRef} onLayout={() => setFirstCardReady(true)}>{card}</View> : card}
+                  {index === Math.min(3, teams.length) - 1 ? <AdBanner /> : null}
+                </Fragment>
+              )
             })
           )}
           </View>
@@ -227,14 +232,14 @@ export default function TeamScreen() {
               ) : null}
               {qrTeamId ? (
                 <View style={{ backgroundColor: Palette.white, borderRadius: Radius.md, padding: Pad.md }}>
-                  <QRCode value={qrTeamId} size={200} backgroundColor={Palette.white} color={Palette.black} />
+                  <QRCode value={qrTeamId} size={200} backgroundColor="#FFFFFF" color="#090B10" />
                 </View>
               ) : null}
               <Text style={{ fontSize: 13, color: Palette.textSecondary, textAlign: "center" }}>
                 El dueño de la liga puede escanear este código para agregarte a una división
               </Text>
               <TouchableOpacity onPress={() => setQrTeamId(null)} style={{ paddingVertical: Pad.md, paddingHorizontal: Pad.xl, borderRadius: Radius.md, backgroundColor: Palette.cyan }}>
-                <Text style={{ color: Palette.black, fontWeight: "700", fontSize: 15 }}>Cerrar</Text>
+                <Text style={{ color: Palette.onAccent, fontWeight: "700", fontSize: 15 }}>Cerrar</Text>
               </TouchableOpacity>
             </View>
         </AppBottomSheetModal>

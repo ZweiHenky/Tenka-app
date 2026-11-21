@@ -10,7 +10,7 @@ describe("managementSurface", () => {
     expect(managementSurface(access)).toBe("MANAGE")
   })
 
-  it("separates read-only access from blocked evidence", () => {
+  it("respects authoritative league plan decisions", () => {
     expect(managementSurface("READ_ONLY")).toBe("READ_ONLY")
     expect(managementSurface("BLOCKED")).toBe("PAYWALL")
   })

@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Text, TouchableOpacity, View } from "react-native"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import { SelectField } from "@/shared/components/SelectField"
 import {
   DIVISION_DAY_OPTIONS,
@@ -22,15 +22,16 @@ interface Props {
 }
 
 export default function DivisionDaysPicker({ value, onChange }: Props) {
-  const [mode, setMode] = useState<DivisionDaysMode>(() => getDivisionDaysMode(value))
+  const Palette = usePalette()
+  const [choice, setChoice] = useState<{ value: string; mode: DivisionDaysMode } | null>(null)
+  const mode = choice?.value === value ? choice.mode : getDivisionDaysMode(value)
   const selectedDays = new Set(getSelectedDivisionDays(value))
 
   const handleModeChange = (nextMode: string) => {
     const next = nextMode as DivisionDaysMode
-    setMode(next)
-    if (next === "weekdays") onChange("L-V")
-    else if (next === "weekend") onChange("S-D")
-    else onChange("")
+    const nextValue = next === "weekdays" ? "L-V" : next === "weekend" ? "S-D" : ""
+    setChoice({ value: nextValue, mode: next })
+    onChange(nextValue)
   }
 
   return (
@@ -53,10 +54,18 @@ export default function DivisionDaysPicker({ value, onChange }: Props) {
               return (
                 <TouchableOpacity
                   key={day}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: selected }}
                   activeOpacity={0.7}
-                  onPress={() => onChange(toggleDivisionDay(value, day))}
+                  onPress={() => {
+                    const nextValue = toggleDivisionDay(value, day)
+                    setChoice({ value: nextValue, mode: "custom" })
+                    onChange(nextValue)
+                  }}
                   style={{
-                    minWidth: "30%",
+                     minWidth: "30%",
+                     minHeight: 48,
+                     justifyContent: "center",
                     flexGrow: 1,
                     backgroundColor: selected ? Palette.cyan : Palette.surfaceLight,
                     borderRadius: Radius.md,
@@ -67,7 +76,7 @@ export default function DivisionDaysPicker({ value, onChange }: Props) {
                     alignItems: "center",
                   }}
                 >
-                  <Text style={{ color: selected ? Palette.black : Palette.textSecondary, fontFamily: Fonts.semiBold, fontSize: 13 }}>
+                  <Text style={{ color: selected ? Palette.onAccent : Palette.textSecondary, fontFamily: Fonts.semiBold, fontSize: 13 }}>
                     {label}
                   </Text>
                 </TouchableOpacity>

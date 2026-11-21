@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, RefreshControl, Share, ActivityIndicator 
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller"
 import { useIsFocused, useLocalSearchParams, router } from "expo-router"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import LogoImage from "@/shared/components/LogoImage"
 import { useToast } from "@/shared/components/Toast"
 import { usePartido, useUpdatePartido, useUpdatePartidoResult, useCreateRefereeLink, useRevokeRefereeLink, useRefereeLinkStatus } from "@/features/partido/hooks/usePartidos"
@@ -27,6 +27,7 @@ import { codigoDeEstado } from "@/features/division/utils/estado-liga"
 import { buildResultPayload, buildScorerCandidates, type ParticipacionInput, type ScorerAllocation, type ScorerCandidate } from "@/features/partido/scoring"
 
 export default function PartidoDetailScreen() {
+  const Palette = usePalette()
   const toast = useToast()
   const isFocused = useIsFocused()
   const { id, divisionId, partidoId } = useLocalSearchParams<{ id: string; divisionId: string; partidoId: string }>()

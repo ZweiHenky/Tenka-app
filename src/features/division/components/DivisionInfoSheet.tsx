@@ -2,10 +2,12 @@ import { ActivityIndicator, View, Text } from "react-native"
 import CourtScheduleLines from "@/features/division/components/CourtScheduleLines"
 import { courtScheduleLines } from "@/features/division/utils/court-schedule-selection"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
+import DivisionPrizes from "./DivisionPrizes"
 
 interface Props {
+  divisionId: string
   visible: boolean
   onClose: () => void
   nombre: string
@@ -28,6 +30,7 @@ interface Props {
 }
 
 export default function DivisionInfoSheet({
+  divisionId,
   visible,
   onClose,
   nombre,
@@ -47,11 +50,13 @@ export default function DivisionInfoSheet({
   canchas,
   loading,
 }: Props) {
+  const Palette = usePalette()
   const porCancha = courtScheduleLines(canchaHorarios, canchas)
   return (
     <AppBottomSheetModal visible={visible} onClose={onClose} title="Información" snapPoints={["65%"]} scrollable>
       <View style={{ gap: Gap.lg }}>
         {loading ? <ActivityIndicator color={Palette.cyan} /> : null}
+        <DivisionPrizes divisionId={divisionId} enabled={visible} />
         <View style={{ gap: Gap.sm }}>
           <Text style={{ fontSize: 22, fontFamily: Fonts.displayBold, color: Palette.text }}>{nombre}</Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm }}>

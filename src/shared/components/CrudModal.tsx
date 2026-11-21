@@ -1,6 +1,6 @@
 import { View, Text, TextInput, TouchableOpacity, Keyboard, Platform } from "react-native"
 import { useEffect, useState } from "react"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import AppBottomSheetModal from "./AppBottomSheetModal"
 
 type Field = {
@@ -34,6 +34,7 @@ export default function CrudModal({
   saveLabel?: string
   children?: React.ReactNode
 }) {
+  const Palette = usePalette()
   const [keyboardH, setKeyboardH] = useState(0)
 
   useEffect(() => {
@@ -66,7 +67,7 @@ export default function CrudModal({
                           borderColor: active ? Palette.cyan : Palette.border,
                         }}
                       >
-                        <Text style={{ color: active ? Palette.black : Palette.text, fontSize: 13, fontFamily: Fonts.semiBold }}>
+                        <Text style={{ color: active ? Palette.onAccent : Palette.text, fontSize: 13, fontFamily: Fonts.semiBold }}>
                           {opt.label}
                         </Text>
                       </TouchableOpacity>
@@ -103,7 +104,7 @@ export default function CrudModal({
               onPress={onSave}
               style={{ flex: 1, paddingVertical: Pad.md, borderRadius: Radius.md, backgroundColor: Palette.cyan, alignItems: "center" }}
             >
-              <Text style={{ color: Palette.black, fontFamily: Fonts.semiBold, fontSize: 15 }}>{saveLabel}</Text>
+              <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold, fontSize: 15 }}>{saveLabel}</Text>
             </TouchableOpacity>
           </View>
           {keyboardH ? <View style={{ height: keyboardH }} /> : null}

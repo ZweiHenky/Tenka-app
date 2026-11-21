@@ -1,5 +1,5 @@
 import { Text, TouchableOpacity, View } from "react-native"
-import { Radius, Pad, Gap, Palette } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette } from "@/constants/theme"
 import type { TimeSlotConfig } from "@/stores/divisionSchedule"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import { isTimeOccupied } from "@/shared/utils/time-occupancy"
@@ -38,6 +38,7 @@ export default function TimePickerModal({
   onSelectTime,
   onClose,
 }: Props) {
+  const Palette = usePalette()
   const options = generateTimeOptions(horarioPartido, duracionPartido, descanso)
 
   return (

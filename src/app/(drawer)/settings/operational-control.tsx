@@ -9,7 +9,7 @@ import {
 } from "@/features/billing/hooks/useBilling"
 import type { BillingOperationalMode } from "@/features/billing/types"
 import type { UserRole } from "@/domain/interfaces/user"
-import { Fonts, Gap, MaxContentWidth, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, MaxContentWidth, Pad, usePalette, Radius } from "@/constants/theme"
 import ConfirmationModal from "@/shared/components/ConfirmationModal"
 import CustomHeader from "@/shared/components/CustomHeader"
 import EmptyState from "@/shared/components/EmptyState"
@@ -35,6 +35,7 @@ function errorMessage(error: unknown): string {
 }
 
 export default function BillingOperationalControlScreen() {
+  const Palette = usePalette()
   const toast = useToast()
   const { data: session, isPending: sessionPending } = authClient.useSession()
   const userId = session?.user?.id
@@ -99,7 +100,7 @@ export default function BillingOperationalControlScreen() {
           <EmptyState
             icon="admin-panel-settings"
             message="Esta herramienta está disponible únicamente para administradores."
-            actionLabel="Volver a Cuenta"
+            actionLabel="Volver a Configuración"
             onAction={() => router.back()}
           />
         </View>
@@ -252,6 +253,7 @@ export default function BillingOperationalControlScreen() {
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
+  const Palette = usePalette()
   return (
     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: Gap.base }}>
       <Text style={{ color: Palette.textMuted, fontFamily: Fonts.medium, fontSize: 12 }}>{label}</Text>

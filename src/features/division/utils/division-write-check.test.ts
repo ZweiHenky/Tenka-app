@@ -27,6 +27,14 @@ const division = (extra: Partial<Division> = {}): Division => ({
 })
 
 describe("divisionWriteCommitted", () => {
+  it("compara premios sin depender del orden, ids o formato decimal", () => {
+    const premios = [{ tipo: "POSICION" as const, posicion: 1, titulo: "Campeón", monto: 1000 }, { tipo: "GOLEADOR" as const, posicion: 0, titulo: "Goleador" }]
+    const saved = [{ ...premios[1], id: "p2", monto: null }, { ...premios[0], id: "p1", monto: "1000.00" }]
+    expect(divisionWriteCommitted({ premios }, division({ premios: saved }))).toBe(true)
+    expect(divisionWriteCommitted({ premios }, division({ premios: [] }))).toBe(false)
+    expect(divisionWriteCommitted({ premios: [] }, division())).toBe(false)
+    expect(divisionWriteCommitted({ premios: [] }, division({ premios: [] }))).toBe(true)
+  })
   /**
    * El campo que faltaba en la lista: se agregó al payload y no a la comparación, así que un
    * guardado suyo con la respuesta perdida se daba por confirmado sin comprobar nada.

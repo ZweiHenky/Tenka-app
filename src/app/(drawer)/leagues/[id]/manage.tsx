@@ -2,7 +2,7 @@ import { useState, useCallback } from "react"
 import { View, Text, TouchableOpacity } from "react-native"
 import { useIsFocused, useLocalSearchParams, router } from "expo-router"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette } from "@/constants/theme"
 import { useLeague } from "@/features/league/hooks/useLeagues"
 import { useDivisions, useDeleteDivision } from "@/features/division/hooks/useDivisions"
 import { useLookups } from "@/features/league/hooks/useLookups"
@@ -19,6 +19,7 @@ import { useNavGuard } from "@/shared/hooks/useNavGuard"
 import { isRateLimitError } from "@/infrastructure/api/rate-limit"
 
 export default function ManageLeagueScreen() {
+  const Palette = usePalette()
   const { id } = useLocalSearchParams<{ id: string }>()
   const guard = useNavGuard()
   const isFocused = useIsFocused()

@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import LogoImage from "@/shared/components/LogoImage"
 
 interface Props {
@@ -17,6 +17,7 @@ interface Props {
 }
 
 export default function TeamCard({ id, nombre, logo, codigo, onQr, onEdit, onDelete, onPress, qrButtonRef, editButtonRef }: Props) {
+  const Palette = usePalette()
   return (
     <TouchableOpacity activeOpacity={0.82} onPress={() => onPress?.(id)} style={{ backgroundColor: Palette.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Palette.border, overflow: "hidden" }}>
       <View style={{ flexDirection: "row", padding: Pad.base, alignItems: "center", gap: Gap.base }}>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 import { Text, TouchableOpacity, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import PartidoCard from "@/features/jornada/components/PartidoCard"
 import type { PartidoResponse } from "@/features/partido/api/partidos"
 import type { RondaPlayoff } from "@/features/ronda-playoff/api/rondasPlayoff"
@@ -12,6 +12,7 @@ interface Props {
 }
 
 export default function PlayoffRoundsAccordion({ rondas, onPartidoPress }: Props) {
+  const Palette = usePalette()
   const sortedRondas = useMemo(() => [...rondas].sort((a, b) => a.orden - b.orden), [rondas])
   const [selectedRondaId, setSelectedRondaId] = useState<string | null | undefined>(undefined)
 

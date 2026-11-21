@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react"
 import { ActivityIndicator, Switch, Text, TouchableOpacity, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import { useDebounce } from "@/shared/hooks/useDebounce"
 
@@ -72,6 +72,7 @@ export default function DivisionActionSheet({
   onReset,
   dataLoading,
 }: Props) {
+  const Palette = usePalette()
   /**
    * El mínimo se edita en local y se guarda con retraso.
    *
@@ -218,7 +219,7 @@ export default function DivisionActionSheet({
             style={{ flexDirection: "row", alignItems: "center", gap: Gap.md, backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, padding: Pad.base, borderWidth: 1, borderColor: Palette.border, opacity: isPending ? 0.6 : 1 }}
           >
             <View style={{ width: 40, height: 40, borderRadius: Radius.md, backgroundColor: Palette.warning, alignItems: "center", justifyContent: "center" }}>
-              <MaterialIcons name="unpublished" size={22} color={Palette.black} />
+              <MaterialIcons name="unpublished" size={22} color={Palette.onAccent} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: Palette.text, fontSize: 15, fontFamily: Fonts.semiBold }}>Regresar a borrador</Text>

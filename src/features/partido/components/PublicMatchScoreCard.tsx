@@ -1,22 +1,24 @@
 import { Text, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius, type ThemePalette } from "@/constants/theme"
 import LogoImage from "@/shared/components/LogoImage"
 import { formatTimeInTimeZone } from "@/shared/utils/date-time"
 import type { PartidoResponse } from "../api/partidos"
 
-const STATUS: Record<string, { label: string; color: string; bg: string }> = {
+const createStatus = (Palette: ThemePalette): Record<string, { label: string; color: string; bg: string }> => ({
   PROGRAMADO: { label: "Programado", color: Palette.cyan, bg: Palette.cyan10 },
   EN_JUEGO: { label: "En vivo", color: Palette.success, bg: Palette.success10 },
   FINALIZADO: { label: "Finalizado", color: Palette.textSecondary, bg: Palette.surfaceLight },
   SUSPENDIDO: { label: "Suspendido", color: Palette.danger, bg: Palette.danger10 },
-}
+})
 
 function formatDate(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat("es-MX", { timeZone, weekday: "long", day: "numeric", month: "long" }).format(new Date(iso))
 }
 
 export default function PublicMatchScoreCard({ partido, timeZone }: { partido: PartidoResponse; timeZone: string }) {
+  const Palette = usePalette()
+  const STATUS = createStatus(Palette)
   const status = STATUS[partido.estado ?? "PROGRAMADO"] ?? STATUS.PROGRAMADO
   const hasScore = partido.estado === "FINALIZADO" || partido.estado === "EN_JUEGO" || partido.estado === "SUSPENDIDO"
   const hasPenalties = partido.penalesLocal != null && partido.penalesVisitante != null

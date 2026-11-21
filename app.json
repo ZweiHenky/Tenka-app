@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tenka",
     "slug": "tenka",
-    "version": "1.0.2",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "tenka",
@@ -84,6 +84,13 @@
       "bundler": "metro"
     },
     "plugins": [
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3582580400603793~4322493500",
+          "delayAppMeasurementInit": true
+        }
+      ],
       [
         "onesignal-expo-plugin",
         {

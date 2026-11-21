@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react"
 import { Text, View } from "react-native"
 import { router, useLocalSearchParams } from "expo-router"
-import { Fonts, Gap, Pad, Palette } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette } from "@/constants/theme"
 import CustomHeader from "@/shared/components/CustomHeader"
 import PullToRefresh from "@/shared/components/PullToRefresh"
 import LoadingScreen from "@/shared/components/LoadingScreen"
@@ -13,6 +13,7 @@ import MatchScorers from "@/features/partido/components/MatchScorers"
 import MatchLineups from "@/features/partido/components/MatchLineups"
 
 export default function PublicPartidoDetailScreen() {
+  const Palette = usePalette()
   const openRoute = useHistoryAwareNavigation()
   const { partidoId } = useLocalSearchParams<{ partidoId: string }>()
   const [refreshing, setRefreshing] = useState(false)

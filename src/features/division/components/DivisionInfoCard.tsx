@@ -1,6 +1,6 @@
 import { View, Text } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 
 interface Props {
   etiquetas: { icon?: string; label: string; gold?: boolean }[]
@@ -10,6 +10,7 @@ interface Props {
 }
 
 export default function DivisionInfoCard({ etiquetas, stats, schedule, children }: Props) {
+  const Palette = usePalette()
   const ribbonIdx = etiquetas.findIndex((e) => e.gold)
   const leftBadges = ribbonIdx >= 0 ? etiquetas.slice(0, ribbonIdx) : etiquetas
   const ribbonItem = ribbonIdx >= 0 ? etiquetas[ribbonIdx] : null
@@ -30,7 +31,7 @@ export default function DivisionInfoCard({ etiquetas, stats, schedule, children 
           </View>
           {ribbonItem && (
             <View style={{ backgroundColor: Palette.cyan, paddingHorizontal: 14, paddingVertical: 5, borderTopLeftRadius: 6, borderBottomLeftRadius: 6 }}>
-              <Text style={{ fontSize: 11, fontFamily: Fonts.semiBold, color: Palette.black }}>{ribbonItem.label}</Text>
+              <Text style={{ fontSize: 11, fontFamily: Fonts.semiBold, color: Palette.onAccent }}>{ribbonItem.label}</Text>
             </View>
           )}
         </View>

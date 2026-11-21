@@ -1,6 +1,6 @@
 import { Text, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import EmptyState from "@/shared/components/EmptyState"
 import { formatMonthYear } from "@/shared/utils/date-time"
 import type { CampeonatoEquipo } from "@/features/division-campeon/api/divisionCampeon"
@@ -19,6 +19,7 @@ interface Props {
  * logro tiene que seguir siendo legible.
  */
 export default function TeamAchievementsList({ logros }: Props) {
+  const Palette = usePalette()
   if (logros.length === 0) {
     return <EmptyState message="Este equipo todavía no ha ganado ninguna división" icon="workspace-premium" />
   }

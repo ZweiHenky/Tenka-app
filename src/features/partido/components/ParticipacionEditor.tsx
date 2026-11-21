@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Image, Text, TouchableOpacity, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import { BottomSheetFlatList } from "@gorhom/bottom-sheet"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import { isParticipant, toggleParticipacion, type ParticipacionInput, type ScoreSide, type ScorerCandidate } from "../scoring"
@@ -27,6 +27,7 @@ interface Props {
 }
 
 export default function ParticipacionEditor(props: Props) {
+  const Palette = usePalette()
   const [pickerSide, setPickerSide] = useState<ScoreSide | null>(null)
   const readOnly = props.readOnly ?? false
   const blocked = props.disabled ?? false
@@ -95,7 +96,7 @@ export default function ParticipacionEditor(props: Props) {
         </View>
         {total > 0 ? (
           <View style={{ backgroundColor: Palette.cyan, borderRadius: Radius.full, minWidth: 22, height: 22, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 }}>
-            <Text style={{ fontSize: 12, fontWeight: "700", color: Palette.black }}>{total}</Text>
+            <Text style={{ fontSize: 12, fontWeight: "700", color: Palette.onAccent }}>{total}</Text>
           </View>
         ) : null}
         <MaterialIcons name={props.expanded ? "expand-less" : "expand-more"} size={22} color={Palette.textMuted} />

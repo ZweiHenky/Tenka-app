@@ -1,6 +1,6 @@
 import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import type { NearbyLocationStatus } from "./useNearbyLocation"
 
 interface Props {
@@ -26,6 +26,7 @@ function content(status: NearbyLocationStatus, label?: string) {
 }
 
 export default function NearbyLocationBar({ status, label, onActivate, onRefresh }: Props) {
+  const Palette = usePalette()
   const state = content(status, label)
   const busy = status === "checking" || status === "locating"
   const disabled = busy || status === "web-blocked"

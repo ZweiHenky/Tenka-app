@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import type { TablaPosicionRow } from "../api/tablaPosicion"
 import { getDuplicateTeamNames, getTeamCode, normalizeTeamDisplayName } from "@/features/team/utils/teamDisplay"
 
@@ -11,6 +11,7 @@ interface Props {
 }
 
 export default function StandingsTable({ rows, isLoading, onTeamPress }: Props) {
+  const Palette = usePalette()
   if (isLoading) {
     return <Text style={{ color: Palette.text, fontSize: 13, fontFamily: Fonts.sans, padding: Pad.base }}>Cargando tabla...</Text>
   }

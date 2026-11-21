@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts, type ThemePalette } from "@/constants/theme"
 import type { TimeSlotConfig } from "@/stores/divisionSchedule"
 
 interface Props {
@@ -22,14 +22,14 @@ interface Props {
   onSelectCancha?: (slotId: string) => void
 }
 
-function tipoColor(tipo: string | undefined): string {
+function tipoColor(tipo: string | undefined, Palette: ThemePalette): string {
   if (tipo === 'amistoso') return Palette.success
   if (tipo === 'complemento') return Palette.warning
   if (tipo === 'eliminatoria') return Palette.playoff
   return Palette.cyan
 }
 
-function tipoBg(tipo: string | undefined): string {
+function tipoBg(tipo: string | undefined, Palette: ThemePalette): string {
   if (tipo === 'amistoso') return Palette.success10
   if (tipo === 'complemento') return Palette.warning10
   if (tipo === 'eliminatoria') return Palette.playoff10
@@ -44,8 +44,9 @@ function tipoLabel(tipo: string | undefined): string {
 }
 
 export default function TimeSlotCard({ slot, localNombre, visitanteNombre, canchaNombre, showDayPicker, showCanchaPicker, hasCourtConflict, focused, canDelete = true, pendingDelete, onSelectDay, onClearSlot, onAssignTeam, onChangeTime, onSelectCancha }: Props) {
-  const color = tipoColor(slot.tipo)
-  const bg = tipoBg(slot.tipo)
+  const Palette = usePalette()
+  const color = tipoColor(slot.tipo, Palette)
+  const bg = tipoBg(slot.tipo, Palette)
   const esEliminatoria = slot.tipo === "eliminatoria"
   const textColor = Palette.text
   const textMuted = Palette.textMuted

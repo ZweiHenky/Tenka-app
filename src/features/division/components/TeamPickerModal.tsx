@@ -1,5 +1,5 @@
 import { Text, TouchableOpacity, View } from "react-native"
-import { Radius, Pad, Gap, Palette } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette } from "@/constants/theme"
 import type { TimeSlotConfig } from "@/stores/divisionSchedule"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import { permiteRepetirEquipo } from "@/features/division/utils/slot-repeticion"
@@ -21,6 +21,7 @@ interface Props {
 }
 
 export default function TeamPickerModal({ visible, pickingSlot, slots, assignedTeams, onSelectTeam, onClearTeam, onClose }: Props) {
+  const Palette = usePalette()
   const toast = useToast()
   const currentSlot = pickingSlot ? slots.find((s) => s.id === pickingSlot.slotId) : undefined
   const slotTipo = currentSlot?.tipo || 'regular'
@@ -54,7 +55,7 @@ export default function TeamPickerModal({ visible, pickingSlot, slots, assignedT
               }}
               style={{ backgroundColor: Palette.danger, borderRadius: Radius.md, padding: Pad.md, alignItems: "center", marginBottom: Gap.sm }}
             >
-              <Text style={{ color: Palette.white, fontWeight: "600", fontSize: 14 }}>Sin equipo</Text>
+              <Text style={{ color: Palette.text, fontWeight: "600", fontSize: 14 }}>Sin equipo</Text>
             </TouchableOpacity>
             {teams.map((t) => {
               const used = usedTeamIds.has(t.id)

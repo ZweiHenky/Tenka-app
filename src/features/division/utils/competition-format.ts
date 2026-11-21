@@ -43,6 +43,12 @@ export function formatFromCodigo(codigo?: string | null): CompetitionFormat {
   return codigo === "ELIMINATORIA" ? "ELIMINATORIA" : "LIGA_Y_ELIMINATORIAS"
 }
 
+export function competitionFormatDescription(codigo?: string | null): string | undefined {
+  if (codigo === "LIGA_Y_ELIMINATORIAS") return "Jornadas, tabla de posiciones y un cuadro final de eliminatorias."
+  if (codigo === "ELIMINATORIA") return "Cruces de eliminación directa hasta la final, sin tabla de posiciones."
+  return undefined
+}
+
 export function capabilitiesFor(format: CompetitionFormat): FormatCapabilities {
   return CAPABILITIES[format]
 }

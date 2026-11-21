@@ -5,7 +5,7 @@ import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useIsFocused, useLocalSearchParams, router } from "expo-router"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { jornadaApi } from "@/features/jornada/api/jornadas"
 import DayGroup from "@/features/jornada/components/DayGroup"
@@ -26,6 +26,7 @@ import { useNavGuard } from "@/shared/hooks/useNavGuard"
 import AddJornadaPartidoSheet from "@/features/partido/components/AddJornadaPartidoSheet"
 
 export default function JornadaDetailScreen() {
+  const Palette = usePalette()
   const toast = useToast()
   const guard = useNavGuard()
   const insets = useSafeAreaInsets()
@@ -160,6 +161,7 @@ export default function JornadaDetailScreen() {
         tourStartedRef.current = true
         tourCheckingRef.current = false
         startTour(steps, tourConfig({
+          palette: Palette,
           tourId: "jornada-detail-v1",
           insets,
           getCurrentScrollOffset: () => scrollOffsetRef.current,
@@ -176,7 +178,7 @@ export default function JornadaDetailScreen() {
       }
       if (!tourStartedRef.current) tourCheckingRef.current = false
     }
-  }, [isFocused, isTourActive, isLoading, error, jornada, session?.user, refreshing, summaryReady, dayHeaderReady, firstPartidoReady, legendReady, startTour, insets])
+  }, [isFocused, isTourActive, isLoading, error, jornada, session?.user, refreshing, summaryReady, dayHeaderReady, firstPartidoReady, legendReady, startTour, insets, Palette])
 
   const handlePartidoPress = (partido: PartidoResponse) => {
     if (isTourActive && activeTourId === "jornada-detail-v1") endTour()

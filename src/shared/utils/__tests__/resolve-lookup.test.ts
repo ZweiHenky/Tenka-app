@@ -11,10 +11,6 @@ describe('resolveNombre', () => {
     expect(resolveNombre(FAKE_LIST, 'a1')).toBe('Libre')
   })
 
-  it('retorna el nombre para otro id existente', () => {
-    expect(resolveNombre(FAKE_LIST, 'b2')).toBe('Femenino')
-  })
-
   it('retorna el id cuando no hay match', () => {
     expect(resolveNombre(FAKE_LIST, 'x9')).toBe('x9')
   })

@@ -1,13 +1,13 @@
 import { useState } from "react"
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts, type ThemePalette } from "@/constants/theme"
 import LogoImage from "@/shared/components/LogoImage"
 import type { PartidoResponse } from "@/features/jornada/api/jornadas"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import { useToast } from "@/shared/components/Toast"
 import { getPlayoffFinalizationError } from "@/shared/utils/playoff-finalization"
-import { ACTION_HELP, secondaryActions } from "@/features/jornada/utils/partido-acciones"
+import { getActionHelp, secondaryActions } from "@/features/jornada/utils/partido-acciones"
 import ScorerAllocationEditor from "@/features/partido/components/ScorerAllocationEditor"
 import ParticipacionEditor from "@/features/partido/components/ParticipacionEditor"
 import { allocationsFromAnnotations, hasValidAllocations, hayGoleadoresCapturados, isResultEditable, participacionesFromResponse, type ParticipacionInput, type ScorerAllocation, type ScorerCandidate } from "@/features/partido/scoring"
@@ -19,12 +19,12 @@ const ESTADO_LABELS: Record<string, string> = {
   SUSPENDIDO: "Suspendido",
 }
 
-const TIPO_INFO = {
+const createTipoInfo = (Palette: ThemePalette) => ({
   REGULAR: { label: "Regular", color: Palette.cyan, background: Palette.cyan10 },
   AMISTOSO: { label: "Amistoso", color: Palette.success, background: Palette.success10 },
   COMPLEMENTO: { label: "Completar", color: Palette.warning, background: Palette.warning10 },
   ELIMINATORIA: { label: "Eliminatoria", color: Palette.playoff, background: Palette.playoff10 },
-} as const
+} as const)
 
 
 interface Props {
@@ -47,6 +47,9 @@ interface Props {
 }
 
 function PartidoResultEditorForm({ partido, isUpdating, registrarParticipaciones = false, registrarGoleo = true, usarPenalesEnEmpates = true, onSave, onReplaceTeam, canReplaceTeams = false, multiplesCanchas = false, localPlayers = [], visitorPlayers = [], localParticipantPlayers = localPlayers, visitorParticipantPlayers = visitorPlayers, partidosPorJugador, minimoEliminatoria }: Props) {
+  const Palette = usePalette()
+  const ACTION_HELP = getActionHelp(Palette)
+  const TIPO_INFO = createTipoInfo(Palette)
   const toast = useToast()
   const arbitros = partido.arbitros?.map((arbitro) => arbitro.nombre).filter(Boolean).join(", ") ?? ""
   const [golesLocal, setGolesLocal] = useState(() => partido.estado === "PROGRAMADO" || !partido.estado ? "" : String(partido.golesLocal))
@@ -339,11 +342,11 @@ function PartidoResultEditorForm({ partido, isUpdating, registrarParticipaciones
               style={{ backgroundColor: Palette.cyan, borderRadius: Radius.lg, paddingVertical: Pad.md, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: Gap.sm, opacity: isUpdating ? 0.6 : 1 }}
             >
               {isUpdating ? (
-                <ActivityIndicator size="small" color={Palette.black} />
+                <ActivityIndicator size="small" color={Palette.onAccent} />
               ) : (
-                <MaterialIcons name="check-circle" size={20} color={Palette.black} />
+                <MaterialIcons name="check-circle" size={20} color={Palette.onAccent} />
               )}
-              <Text style={{ fontSize: 15, fontFamily: Fonts.semiBold, color: Palette.black }}>{correcting ? "Guardar corrección" : "Finalizar partido"}</Text>
+              <Text style={{ fontSize: 15, fontFamily: Fonts.semiBold, color: Palette.onAccent }}>{correcting ? "Guardar corrección" : "Finalizar partido"}</Text>
             </TouchableOpacity>
           ) : null}
 

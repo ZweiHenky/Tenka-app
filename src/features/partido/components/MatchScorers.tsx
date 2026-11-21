@@ -1,6 +1,6 @@
 import { Text, TouchableOpacity, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Fonts, Gap, Pad, Palette, Radius } from "@/constants/theme"
+import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import type { PartidoAnotacion } from "../scoring"
 
 interface Props {
@@ -13,6 +13,7 @@ interface Props {
 }
 
 function ScorerColumn({ title, side, score, annotations, onPlayerPress }: { title: string; side: "LOCAL" | "VISITANTE"; score: number; annotations: PartidoAnotacion[]; onPlayerPress: (id: string) => void }) {
+  const Palette = usePalette()
   const assigned = annotations.filter((item) => item.ladoMarcador === side)
   const attributed = assigned.filter((item) => item.jugadorId).reduce((sum, item) => sum + item.cantidad, 0)
   const unattributed = Math.max(0, score - attributed)
@@ -35,6 +36,7 @@ function ScorerColumn({ title, side, score, annotations, onPlayerPress }: { titl
 }
 
 export default function MatchScorers(props: Props) {
+  const Palette = usePalette()
   return (
     <View style={{ backgroundColor: Palette.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Palette.border, padding: Pad.base, gap: Gap.md }}>
       <Text style={{ color: Palette.text, fontSize: 16, fontFamily: Fonts.display }}>Goleadores</Text>

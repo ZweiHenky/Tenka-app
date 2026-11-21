@@ -8,13 +8,16 @@ import type {
   BillingOfferingPeriod,
   BillingStore,
   EffectiveBillingAccess,
+  BillingCheckoutAttemptStatus,
 } from "@/features/billing/types"
+
+import { isCommerceCapacity } from "../commerce-policy"
 
 const ACCESS_LABELS: Record<EffectiveBillingAccess, string> = {
   FREE: "Plan gratuito",
   PAID: "Suscripción activa",
   LOCAL_GRACE: "Periodo de gracia",
-  MIGRATION: "Acceso de transición",
+  MIGRATION: "Sin suscripción activa",
   ENTERPRISE: "Enterprise",
   ADMIN: "Acceso de administrador",
 }
@@ -27,6 +30,22 @@ const INTERVAL_LABELS: Record<BillingInterval, string> = {
 
 export function billingAccessLabel(access: EffectiveBillingAccess) {
   return ACCESS_LABELS[access]
+}
+
+export function billingMigrationAccessNotice(capacity: number, deadline?: string | null, paused?: boolean) {
+  const date = billingScheduledAtLabel(deadline)
+  const window = paused ? "\nEl plazo de transición está en pausa." : date ? `\nVigente hasta ${date}.` : ""
+  return `Puedes administrar tus ${capacity} divisiones durante la transición.${window}`
+}
+
+export function billingCheckoutTitle(status: BillingCheckoutAttemptStatus) {
+  return status === "CANCEL_REPORTED" ? "Cancelación recibida" : "Estamos confirmando tu compra"
+}
+
+export function billingCheckoutNotice(status: BillingCheckoutAttemptStatus) {
+  return status === "CANCEL_REPORTED"
+    ? "Google Play reportó la cancelación. Estamos comprobando que la compra no se haya completado; no vuelvas a comprar hasta terminar."
+    : "Estamos comprobando el resultado con Google Play. Puedes salir de esta pantalla; tu plan se actualizará al confirmarlo. No necesitas repetir la compra."
 }
 
 export function billingInitialPurchaseNotice(access: EffectiveBillingAccess, capacity: number) {
@@ -72,8 +91,16 @@ export function billingNextActionNotice(nextAction: BillingNextAction | null | u
   if (nextAction === "WAIT_FOR_SCHEDULE_VERIFICATION") {
     return "La programación está pendiente de confirmación canónica. No repitas el cambio mientras el servidor verifica RevenueCat."
   }
+  if (nextAction === "WAIT_FOR_SCHEDULED_EFFECTIVE") {
+    return "La programación ya está confirmada por Google Play. El servidor seguirá verificando su aplicación al renovar; no requiere otra compra."
+  }
   if (nextAction === "PURCHASE_FIRST_STEP") return "El cambio está preparado para iniciar el primer paso."
   return null
+}
+
+export function billingScheduledAtLabel(value: string | null | undefined): string | null {
+  if (!value || !Number.isFinite(Date.parse(value))) return null
+  return new Intl.DateTimeFormat("es-MX", { dateStyle: "short", timeStyle: "short" }).format(new Date(value))
 }
 
 export function billingChangeDirectionLabel(direction: BillingChangeDirection | null) {
@@ -123,6 +150,16 @@ export function billingChangeRequestErrorNotice(code: string | undefined) {
       return "La suscripción o el catálogo cambiaron. Calcula una nueva vista previa antes de confirmar."
     case "BILLING_CHANGE_UNSUPPORTED":
       return "Este tipo de cambio todavía no puede ejecutarse desde la aplicación. Tu suscripción actual no cambió."
+    case "BILLING_RENEWAL_SELECTION_REQUIRED":
+      return "Elige las divisiones que conservarás al renovar antes de confirmar la reducción."
+    case "BILLING_MONTHLY_ONLY":
+      return "Por ahora solo ofrecemos planes mensuales y cambios de capacidad entre planes mensuales."
+    case "BILLING_CAPACITY_LIMIT":
+      return "Los planes mensuales incluyen de 2 a 10 divisiones. Para más capacidad, contacta a soporte."
+    case "BILLING_CHANGE_SOURCE_EXPIRED":
+      return "El plan del primer paso ya no está activo. Actualiza el estado; el cambio pendiente debe resolverse antes de iniciar otro."
+    case "BILLING_CHANGE_DEFERRED_UNSUPPORTED":
+      return "Google Play no permite programar este cambio entre periodicidades del mismo producto. El catálogo requiere productos separados; no se abrió la tienda."
     default:
       return "No pudimos calcular la vista previa. Tu suscripción actual no cambió."
   }
@@ -152,6 +189,8 @@ export function billingChangeIneligibleNotice(reason: BillingChangePreviewReason
       return "La evidencia de tu suscripción es inconsistente. Contacta soporte antes de cambiar de plan."
     case "CURRENT_VARIANT_UNKNOWN":
       return "No pudimos identificar tu plan actual dentro del catálogo vigente."
+    case "GOOGLE_DEFERRED_SAME_PRODUCT_UNSUPPORTED":
+      return "Google Play no permite programar este cambio entre periodicidades del mismo producto. Debemos actualizar el catálogo antes de ofrecerlo."
     case "UNSUPPORTED_STORE":
       return "Los cambios de plan solo están disponibles en Google Play."
     case "NO_CHANGE":
@@ -162,7 +201,7 @@ export function billingChangeIneligibleNotice(reason: BillingChangePreviewReason
 }
 
 export function initialBillingCapacity(effectiveCapacity: number) {
-  return Number.isInteger(effectiveCapacity) && effectiveCapacity >= 2 && effectiveCapacity <= 15
+  return isCommerceCapacity(effectiveCapacity)
     ? effectiveCapacity
     : 2
 }

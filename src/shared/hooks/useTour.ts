@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 import { useTourGuide, type TourStep } from "@wrack/react-native-tour-guide"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
+import { usePalette } from "@/constants/theme"
 
 interface UseTourOptions {
   tourId: string
@@ -26,6 +27,7 @@ export function useTour({
   getCurrentScrollOffset,
   onTourEnd,
 }: UseTourOptions) {
+  const Palette = usePalette()
   const { startTour, endTour, isActive, activeTourId } = useTourGuide()
   const insets = useSafeAreaInsets()
   const tourStartedRef = useRef(false)
@@ -61,7 +63,7 @@ export function useTour({
         tourCheckingRef.current = false
         startTour(
           steps,
-          tourConfig({ tourId, insets, onTourEnd, scrollRef, getCurrentScrollOffset }),
+          tourConfig({ palette: Palette, tourId, insets, onTourEnd, scrollRef, getCurrentScrollOffset }),
         )
       }, 600)
     }
@@ -79,6 +81,6 @@ export function useTour({
   }, [
     isFocused, isBlocked, isEnabled, allRefsReady, isActive,
     tourId, steps, startTour, insets,
-    onTourEnd, scrollRef, getCurrentScrollOffset,
+    onTourEnd, scrollRef, getCurrentScrollOffset, Palette,
   ])
 }

@@ -1,11 +1,11 @@
 import { useState, useCallback, useEffect, useRef } from "react"
-import { ActivityIndicator, TouchableOpacity, View, Text } from "react-native"
+import { ActivityIndicator, Linking, TouchableOpacity, View, Text } from "react-native"
 import { useIsFocused, useLocalSearchParams, router } from "expo-router"
 import { useTourGuide, type TourStep } from "@wrack/react-native-tour-guide"
 import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Radius, Pad, Gap, Palette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import { useLeague } from "@/features/league/hooks/useLeagues"
 import { useLookups } from "@/features/league/hooks/useLookups"
 import { useDivisions, useDeleteDivision } from "@/features/division/hooks/useDivisions"
@@ -29,10 +29,13 @@ import { useNavGuard } from "@/shared/hooks/useNavGuard"
 import { isRateLimitError } from "@/infrastructure/api/rate-limit"
 import { useAccountQuota } from "@/features/users/hooks/useAccountQuota"
 import { quotaExhaustedMessage, quotaIsExhausted } from "@/features/users/quota"
-import AccountQuotaStatus from "@/features/users/components/AccountQuotaStatus"
 import ManagementAccessGate from "@/features/billing/components/ManagementAccessGate"
+import { env } from "@/infrastructure/config/env"
+import { publicAppLink } from "@/shared/utils/public-app-link"
+import { googleMapsUrl } from "@/shared/utils/maps-url"
 
 export default function LeagueDetailScreen() {
+  const Palette = usePalette()
   const { id } = useLocalSearchParams<{ id: string }>()
   const guard = useNavGuard()
   const isFocused = useIsFocused()
@@ -172,6 +175,7 @@ export default function LeagueDetailScreen() {
         tourStartedRef.current = true
         tourCheckingRef.current = false
         startTour(steps, tourConfig({
+          palette: Palette,
           tourId: "league-detail-v1",
           insets,
           onTourEnd: () => setTab("divisiones"),
@@ -189,7 +193,7 @@ export default function LeagueDetailScreen() {
       }
       if (!tourStartedRef.current) tourCheckingRef.current = false
     }
-  }, [isFocused, isLoading, leagueError, league, session?.user, tab, tourBlocked, divisions.length, addDivisionReady, firstDivisionReady, tabBarReady, startTour, insets])
+  }, [isFocused, isLoading, leagueError, league, session?.user, tab, tourBlocked, divisions.length, addDivisionReady, firstDivisionReady, tabBarReady, startTour, insets, Palette])
 
   const handleDeleteDivision = (divisionId: string, nombre: string) => {
     setDeleteTarget({ id: divisionId, nombre })
@@ -258,9 +262,11 @@ export default function LeagueDetailScreen() {
     )
   }
 
-  const ubicacionTexto = league.ubicacion?.nombreCompleto
+  const direccion = league.ubicacion?.nombreCompleto
     ?? lookups.ubicaciones.find((u) => u.id === league.ubicacionId)?.nombreCompleto
-    ?? (lookups.isLoading ? "Cargando ubicación..." : "Ubicación no disponible")
+  const ubicacionTexto = direccion ?? (lookups.isLoading ? "Cargando ubicación..." : "Ubicación no disponible")
+  const hasCoordinates = typeof league.ubicacion?.lat === "number" && Number.isFinite(league.ubicacion.lat) && Math.abs(league.ubicacion.lat) <= 90
+    && typeof league.ubicacion?.lng === "number" && Number.isFinite(league.ubicacion.lng) && Math.abs(league.ubicacion.lng) <= 180
   const refereeLeague = league as typeof league & { usaArbitros?: boolean; arbitros?: LeagueReferee[] }
 
   return (
@@ -281,7 +287,6 @@ export default function LeagueDetailScreen() {
 
             {tab === "divisiones" ? (
               <View style={{ gap: Gap.lg }}>
-                <AccountQuotaStatus quota={quota} resources={["divisions", "activeDivisions"]} />
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Gap.md }}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ color: Palette.text, fontSize: 14, fontFamily: Fonts.semiBold }}>Rol general</Text>
@@ -305,6 +310,7 @@ export default function LeagueDetailScreen() {
                 </View>
                 <DivisionListCard
                   divisions={divisions}
+                  divisionLimit={quota?.limits.divisions}
                   categorias={lookups.categorias}
                   onNavigate={(divisionId) => guard(() => router.push(`/(drawer)/leagues/${id}/divisions/${divisionId}`))}
                   onEdit={(division) => guard(() => router.push({ pathname: "/(drawer)/leagues/[id]/division-form", params: { id: id!, divisionId: division.id } }))}
@@ -320,26 +326,65 @@ export default function LeagueDetailScreen() {
 
             {tab === "info" ? (
               <View style={{ gap: Gap.lg }}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: Gap.sm }}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    onPress={() => guard(() => router.push({ pathname: "/(public)/liga/[id]", params: { id: league.id } }))}
+                    style={{ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Gap.sm, paddingHorizontal: Pad.md, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.cyan, backgroundColor: Palette.cyan10 }}
+                  >
+                    <MaterialIcons name="visibility" size={18} color={Palette.cyan} />
+                    <Text style={{ color: Palette.cyan, fontSize: 13, fontFamily: Fonts.semiBold }}>Ver liga pública</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    onPress={() => guard(() => router.push({ pathname: "/(drawer)/leagues/league-form", params: { leagueId: league.id } }))}
+                    style={{ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Gap.sm, paddingHorizontal: Pad.md, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, backgroundColor: Palette.surface }}
+                  >
+                    <MaterialIcons name="edit" size={18} color={Palette.cyan} />
+                    <Text style={{ color: Palette.text, fontSize: 13, fontFamily: Fonts.semiBold }}>Editar liga</Text>
+                  </TouchableOpacity>
+                </View>
                 <View ref={infoSummaryRef} style={{ gap: Gap.lg }}>
-                  <View style={{ gap: Gap.sm }}>
-                    <Text style={{ fontSize: 13, fontFamily: Fonts.semiBold, color: Palette.textSecondary, textTransform: "uppercase", letterSpacing: 0.5 }}>Sobre la liga</Text>
-                    {league.descripcion ? (
-                      <View style={{ flexDirection: "row", gap: Gap.sm, alignItems: "flex-start" }}>
-                        <MaterialIcons name="description" size={18} color={Palette.cyan} style={{ marginTop: 2 }} />
-                        <Text style={{ color: Palette.text, fontSize: 14, fontFamily: Fonts.sans, lineHeight: 20, flex: 1 }}>{league.descripcion}</Text>
+                  <View style={{ backgroundColor: Palette.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Palette.border, padding: Pad.lg, gap: Gap.base }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}>
+                      <View style={{ width: 40, height: 40, borderRadius: Radius.lg, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>
+                        <MaterialIcons name="description" size={21} color={Palette.cyan} />
                       </View>
+                      <Text accessibilityRole="header" style={{ flex: 1, fontSize: 16, fontFamily: Fonts.semiBold, color: Palette.text }}>Sobre la liga</Text>
+                    </View>
+                    {league.descripcion ? (
+                      <Text selectable style={{ color: Palette.textSecondary, fontSize: 14, fontFamily: Fonts.sans, lineHeight: 23 }}>{league.descripcion}</Text>
                     ) : null}
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm }}>
-                      <MaterialIcons name="emoji-events" size={18} color={Palette.cyan} />
-                      <Text style={{ color: Palette.text, fontSize: 14, fontFamily: Fonts.sans }}>{divisions.length} {divisions.length === 1 ? "división creada" : "divisiones creadas"}</Text>
+                    <View style={{ borderTopWidth: 1, borderTopColor: Palette.border, paddingTop: Pad.base, flexDirection: "row", alignItems: "center", gap: Gap.sm }}>
+                      <MaterialIcons name="layers" size={18} color={Palette.cyan} />
+                      <Text style={{ flex: 1, color: Palette.textSecondary, fontSize: 13, fontFamily: Fonts.medium }}>
+                        <Text style={{ color: Palette.text, fontFamily: Fonts.bold, fontVariant: ["tabular-nums"] }}>{divisions.length}</Text> {divisions.length === 1 ? "división creada" : "divisiones creadas"}
+                      </Text>
                     </View>
                   </View>
-                  <View style={{ gap: Gap.sm }}>
-                    <Text style={{ fontSize: 13, fontFamily: Fonts.semiBold, color: Palette.textSecondary, textTransform: "uppercase", letterSpacing: 0.5 }}>Ubicación</Text>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm }}>
-                      <MaterialIcons name="location-on" size={18} color={Palette.cyan} />
-                      <Text style={{ color: Palette.text, fontSize: 14, fontFamily: Fonts.sans }}>{ubicacionTexto}</Text>
+                  <View style={{ backgroundColor: Palette.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Palette.border, padding: Pad.lg, gap: Gap.base }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}>
+                      <View style={{ width: 40, height: 40, borderRadius: Radius.lg, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>
+                        <MaterialIcons name="location-on" size={21} color={Palette.cyan} />
+                      </View>
+                      <Text accessibilityRole="header" style={{ flex: 1, fontSize: 16, fontFamily: Fonts.semiBold, color: Palette.text }}>Ubicación</Text>
                     </View>
+                    <Text selectable style={{ color: Palette.textSecondary, fontSize: 14, fontFamily: Fonts.sans, lineHeight: 23 }}>{ubicacionTexto}</Text>
+                    {direccion || hasCoordinates ? (
+                      <TouchableOpacity
+                        accessibilityRole="link"
+                        accessibilityLabel={`Cómo llegar a ${league.nombre}`}
+                        onPress={() => {
+                          void Linking.openURL(googleMapsUrl(league.ubicacion, direccion ?? "")).catch(() => {
+                            toast.error("No se pudo abrir el mapa.")
+                          })
+                        }}
+                        style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Gap.sm, paddingHorizontal: Pad.md, paddingVertical: Pad.sm, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.cyanDark, backgroundColor: Palette.cyan10 }}
+                      >
+                        <MaterialIcons name="directions" size={18} color={Palette.cyan} />
+                        <Text style={{ flexShrink: 1, color: Palette.cyan, fontSize: 14, fontFamily: Fonts.semiBold }}>Cómo llegar</Text>
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
                 </View>
                 {league.canchas?.length ? (
@@ -375,7 +420,12 @@ export default function LeagueDetailScreen() {
                   </View>
                 ) : null}
                 <View ref={qrRef}>
-                  <QrCard value={league.id} label="Código QR de la liga" hint="Comparte este código para abrir la vista pública de la liga" />
+                  <QrCard
+                    value={publicAppLink(env.APP_ENV, `/liga/${league.id}`)}
+                    label="Código QR de la liga"
+                    hint="Escanea o comparte este código para abrir la vista pública de la liga"
+                    shareTitle={league.nombre}
+                  />
                 </View>
               </View>
             ) : null}

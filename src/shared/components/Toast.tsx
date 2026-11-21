@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useRef } f
 import type { ReactNode } from "react"
 import { View, Text, TouchableOpacity, Animated } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
-import { Palette, Radius, Pad, Gap } from "@/constants/theme"
+import { usePalette, Radius, Pad, Gap } from "@/constants/theme"
 
 type ToastType = "success" | "error" | "info"
 
@@ -28,6 +28,7 @@ export function useToast() {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const Palette = usePalette()
   const [visible, setVisible] = useState(false)
   const [message, setMessage] = useState("")
   const [type, setType] = useState<ToastType>("info")
@@ -71,9 +72,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const info = useCallback((msg: string) => show({ message: msg, type: "info" }), [show])
 
   const iconMap: Record<ToastType, { name: string; color: string }> = {
-    success: { name: "check-circle", color: Palette.black },
-    error: { name: "error", color: Palette.black },
-    info: { name: "info", color: Palette.black },
+    success: { name: "check-circle", color: Palette.onAccent },
+    error: { name: "error", color: Palette.onAccent },
+    info: { name: "info", color: Palette.onAccent },
   }
 
   const bgMap: Record<ToastType, string> = {
@@ -125,8 +126,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               }}
             >
               <MaterialIcons name={iconMap[type].name as any} size={22} color={iconMap[type].color} />
-              <Text style={{ flex: 1, fontSize: 14, color: Palette.text, fontWeight: "500" }}>{message}</Text>
-              <MaterialIcons name="close" size={18} color={Palette.black} />
+              <Text style={{ flex: 1, fontSize: 14, color: Palette.onAccent, fontWeight: "500" }}>{message}</Text>
+              <MaterialIcons name="close" size={18} color={Palette.onAccent} />
             </TouchableOpacity>
           </Animated.View>
         ) : null}
