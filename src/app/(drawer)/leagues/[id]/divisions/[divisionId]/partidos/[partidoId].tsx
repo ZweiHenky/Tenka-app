@@ -25,6 +25,7 @@ import { useElegibilidad } from "@/features/elegibilidad/hooks/useElegibilidad"
 import { useLookups } from "@/features/league/hooks/useLookups"
 import { codigoDeEstado } from "@/features/division/utils/estado-liga"
 import { buildResultPayload, buildScorerCandidates, type ParticipacionInput, type ScorerAllocation, type ScorerCandidate } from "@/features/partido/scoring"
+import type { TarjetaInput } from '@/features/partido/discipline'
 
 export default function PartidoDetailScreen() {
   const Palette = usePalette()
@@ -61,7 +62,7 @@ export default function PartidoDetailScreen() {
   )
   const lookups = useLookups({ estadosLiga: true })
   const [cierreAvisoOpen, setCierreAvisoOpen] = React.useState(false)
-  const [inelegiblesAviso, setInelegiblesAviso] = React.useState<{ mensaje: string; reintentar: () => void } | null>(null)
+  const [inelegiblesAviso, setInelegiblesAviso] = React.useState<{ titulo: string; mensaje: string; reintentar: () => void } | null>(null)
   // Una sola vez por pantalla: reguardar el mismo resultado no debe repetir el aviso.
   const cerroLaFinalRef = React.useRef(false)
 
@@ -75,11 +76,11 @@ export default function PartidoDetailScreen() {
     }
   }, [refetch, refetchDivision])
 
-  const handleSave = (golesLocal: number, golesVisitante: number, estado: string, allocations: ScorerAllocation[], penalesLocal?: number, penalesVisitante?: number, _tipoPartido?: string, participaciones?: ParticipacionInput[], notas?: string | null, permitirInelegibles?: boolean) => {
+  const handleSave = (golesLocal: number, golesVisitante: number, estado: string, allocations: ScorerAllocation[], penalesLocal?: number, penalesVisitante?: number, _tipoPartido?: string, participaciones?: ParticipacionInput[], notas?: string | null, tarjetas?: TarjetaInput[], permitirInelegibles?: boolean, permitirSuspendidos?: boolean) => {
     if (!partido || resultSubmissionRef.current) return
     resultSubmissionRef.current = true
     updateResult.mutate(
-      { id: partido.id, divisionId, leagueId: id, previous: { estado: partido.estado, tipoPartido: partido.tipoPartido, jornadaId: partido.jornadaId, rondaPlayoffId: partido.rondaPlayoffId }, ...buildResultPayload({ expectedVersion: partido.version, golesLocal, golesVisitante, penalesLocal, penalesVisitante, estado, allocations, participaciones, notas }), ...(permitirInelegibles ? { permitirInelegibles: true } : {}) },
+      { id: partido.id, divisionId, leagueId: id, previous: { estado: partido.estado, tipoPartido: partido.tipoPartido, jornadaId: partido.jornadaId, rondaPlayoffId: partido.rondaPlayoffId }, ...buildResultPayload({ expectedVersion: partido.version, golesLocal, golesVisitante, penalesLocal, penalesVisitante, estado, allocations, participaciones, notas }), ...(tarjetas !== undefined ? { tarjetas } : {}), ...(permitirInelegibles ? { permitirInelegibles: true } : {}), ...(permitirSuspendidos ? { permitirSuspendidos: true } : {}) },
       {
         onSuccess: async () => {
           resultSubmissionRef.current = false
@@ -101,7 +102,11 @@ export default function PartidoDetailScreen() {
           // El mínimo de partidos para eliminatorias. Solo el dueño de la liga llega hasta acá
           // —el árbitro captura por otra ruta—, así que se le puede ofrecer la excepción.
           if (!permitirInelegibles && typeof e?.message === "string" && e.message.includes("partidos jugados para alinear")) {
-            setInelegiblesAviso({ mensaje: e.message, reintentar: () => handleSave(golesLocal, golesVisitante, estado, allocations, penalesLocal, penalesVisitante, _tipoPartido, participaciones, notas, true) })
+            setInelegiblesAviso({ titulo: 'Jugadores sin el mínimo de partidos', mensaje: e.message, reintentar: () => handleSave(golesLocal, golesVisitante, estado, allocations, penalesLocal, penalesVisitante, _tipoPartido, participaciones, notas, tarjetas, true, permitirSuspendidos) })
+            return
+          }
+          if (!permitirSuspendidos && typeof e?.message === 'string' && e.message.startsWith('Jugador suspendido:')) {
+            setInelegiblesAviso({ titulo: 'Jugador suspendido por expulsión', mensaje: `${e.message}. ¿Autorizas su participación excepcional en este partido?`, reintentar: () => handleSave(golesLocal, golesVisitante, estado, allocations, penalesLocal, penalesVisitante, _tipoPartido, participaciones, notas, tarjetas, permitirInelegibles, true) })
             return
           }
           toast.error(e.message)
@@ -207,7 +212,7 @@ export default function PartidoDetailScreen() {
           contentContainerStyle={{ gap: Gap.lg, padding: Pad.base, paddingBottom: 48 }}
         >
           <View style={{ backgroundColor: Palette.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Palette.border, padding: Pad.lg }}>
-            <PartidoResultEditor partido={partido} isUpdating={updateResult.isPending} registrarParticipaciones={division?.registrarParticipaciones === true} registrarGoleo={division?.registrarGoleo !== false} usarPenalesEnEmpates={division?.usarPenalesEnEmpates !== false} onSave={handleSave} canReplaceTeams={canReplaceTeams} onReplaceTeam={setReplacementSide} multiplesCanchas={league?.multiplesCanchas === true} localPlayers={localScorers} visitorPlayers={visitorScorers} localParticipantPlayers={localParticipants} visitorParticipantPlayers={visitorParticipants} partidosPorJugador={partidosPorJugador} minimoEliminatoria={elegibilidad?.minimo ?? 0} />
+            <PartidoResultEditor partido={partido} isUpdating={updateResult.isPending} registrarParticipaciones={division?.registrarParticipaciones === true} registrarGoleo={division?.registrarGoleo !== false} registrarTarjetas={division?.registrarTarjetas} usarPenalesEnEmpates={division?.usarPenalesEnEmpates !== false} onSave={handleSave} canReplaceTeams={canReplaceTeams} onReplaceTeam={setReplacementSide} multiplesCanchas={league?.multiplesCanchas === true} localPlayers={localScorers} visitorPlayers={visitorScorers} localParticipantPlayers={localParticipants} visitorParticipantPlayers={visitorParticipants} partidosPorJugador={partidosPorJugador} minimoEliminatoria={elegibilidad?.minimo ?? 0} />
           </View>
 
           <View style={{ backgroundColor: Palette.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: refereeExpanded ? Palette.cyan : Palette.border, overflow: "hidden" }}>
@@ -303,7 +308,7 @@ export default function PartidoDetailScreen() {
 
         <ConfirmationModal
           visible={inelegiblesAviso !== null}
-          title="Jugadores sin el mínimo de partidos"
+          title={inelegiblesAviso?.titulo ?? ''}
           message={inelegiblesAviso?.mensaje ?? ""}
           confirmLabel="Autorizar y guardar"
           variant="warning"

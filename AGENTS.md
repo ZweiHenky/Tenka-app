@@ -1,5 +1,16 @@
 ## Package manager
 
+## Registro de partidos (2026-11-22)
+
+Autoridad: `../docs/MATCH-REGISTRATION.md`. `MatchRegistrationEditor` se reutiliza en el formulario
+y en Opciones → Configurar registro de partidos. Guardado conjunto explícito; no duplicar switches
+de guardado inmediato. Asistencias es requisito de goleadores, tarjetas y mínimo de eliminatorias.
+`features/division/utils/match-registration.ts` distingue preferencias guardadas de captura efectiva:
+apagar asistencias conserva preferencias e historial, pero desactiva sus dependientes. Divisiones
+nuevas: todo apagado, mínimo 0. `registrarTarjetas` es opcional por compatibilidad con backends
+anteriores. El historial de expulsiones conserva sus suspensiones aunque se apague la captura.
+Estas reglas sustituyen las referencias históricas inferiores a goleo independiente/encendido por defecto.
+
 ## Política comercial vigente (2026-11-09)
 
 Implementado: solo Gratis (1 liga, hasta 3 divisiones, con anuncios) y Plan 1 ($500 MXN/mes objetivo, 1 liga, divisiones ilimitadas, sin anuncios). Plan 2/3 siguen reservados y no se ofrecen ni compran. `AdFreeSubscriptionCard` y `LeaguePlanSelection` muestran nivel y selección persistida, con hasta tres divisiones de respaldo gratuito. Precios de compra siempre localizados desde la tienda. Autoridad: `../docs/MONETIZATION-ADS.md`.

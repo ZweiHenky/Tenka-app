@@ -16,6 +16,8 @@ import EquiposTab from "@/features/division/components/EquiposTab"
 import JornadasTab from "@/features/division/components/JornadasTab"
 import DivisionInfoSheet from "@/features/division/components/DivisionInfoSheet"
 import DivisionActionSheet from "@/features/division/components/DivisionActionSheet"
+import MatchRegistrationSheet from '@/features/division/components/MatchRegistrationSheet'
+import { matchRegistration, registrationPreferences, type MatchRegistrationSettings } from '@/features/division/utils/match-registration'
 import QRScannerModal from "@/shared/components/QRScannerModal"
 import { AuthGate } from "@/shared/components/AuthGate"
 import LoadingScreen from "@/shared/components/LoadingScreen"
@@ -68,6 +70,8 @@ export default function DivisionDetailScreen() {
   const [modalCampeon, setModalCampeon] = useState(false)
   const [infoSheetOpen, setInfoSheetOpen] = useState(false)
   const [actionSheetOpen, setActionSheetOpen] = useState(false)
+  const [registrationOpen, setRegistrationOpen] = useState(false)
+  const [registrationError, setRegistrationError] = useState<string | null>(null)
   const [addTeamSheetOpen, setAddTeamSheetOpen] = useState(false)
 
   const { data: division, isLoading: loadDiv, error: divError, refetch: refetchDiv } = useQuery({
@@ -88,7 +92,7 @@ export default function DivisionDetailScreen() {
   const capabilities = capabilitiesForDivision(lookups.tiposCompetencia, division?.tipoCompetenciaId)
   const formatoListo = lookups.tiposCompetencia.length > 0
   // Un formato sin la pestaña activa dejaría la pantalla en blanco.
-  const registrarGoleo = division?.registrarGoleo !== false
+  const registrarGoleo = matchRegistration(division).goleadores
   // Va atada solo al foco, **no a su pestaña**: ahora es esta consulta la que decide si la pestaña
   // de eliminatoria existe. Condicionarla a `activeTab === "eliminatorias"` sería circular, y
   // aterrizar en Equipos no la dispararía nunca, así que la pestaña no aparecería aunque haya cuadro.
@@ -370,45 +374,14 @@ export default function DivisionDetailScreen() {
   }, [campeon?.equipoId, campeon?.jugadorId, divisionId, removeCampeon, toast])
 
 
-  const handleToggleRegistrarParticipaciones = useCallback((value: boolean) => {
-    updateDivision.mutate(
-      { id: divisionId!, data: { registrarParticipaciones: value } },
-      {
-        onSuccess: () => toast.success(value ? "Registro de participantes activado" : "Registro de participantes desactivado"),
-        onError: (error: Error) => toast.error(error.message),
-      },
-    )
-  }, [divisionId, toast, updateDivision])
-
-  /**
-   * Qué campo se está guardando ahora mismo, para que solo su control muestre el spinner.
-   * Antes los tres recibían `updateDivision.isPending` y cualquier guardado los parpadeaba a
-   * todos. Sale de la propia mutación, así que no hay estado que se pueda desincronizar; se lee
-   * detrás de `isPending` porque `variables` conserva el último valor tras terminar.
-   */
-  const guardandoCampo = updateDivision.isPending ? updateDivision.variables?.data : undefined
-
-  const handleChangeMinPartidos = useCallback((value: number) => {
-    updateDivision.mutate(
-      { id: divisionId!, data: { minPartidosEliminatoria: value } },
-      {
-        onSuccess: () => toast.success(value > 0
-          ? `Se exigirán ${value} partidos para alinear en eliminatorias`
-          : "Sin mínimo de partidos para eliminatorias"),
-        onError: (error: Error) => toast.error(error.message),
-      },
-    )
-  }, [divisionId, toast, updateDivision])
-
-  const handleToggleRegistrarGoleo = useCallback((value: boolean) => {
-    updateDivision.mutate(
-      { id: divisionId!, data: { registrarGoleo: value } },
-      {
-        onSuccess: () => toast.success(value ? "Tabla de goleo activada" : "Tabla de goleo desactivada"),
-        onError: (error: Error) => toast.error(error.message),
-      },
-    )
-  }, [divisionId, toast, updateDivision])
+  const handleSaveRegistration = (settings: MatchRegistrationSettings) => {
+    if (updateDivision.isPending) return
+    setRegistrationError(null)
+    updateDivision.mutate({ id: divisionId!, data: settings }, {
+      onSuccess: () => { setRegistrationOpen(false); toast.success('Registro de partidos actualizado') },
+      onError: (error: Error) => setRegistrationError(error.message),
+    })
+  }
 
   const { opportunity } = useAds()
   const handleSelectPlayoffTeams = useCallback((n: number, siembra: Siembra, llaves?: BracketPair[]) => {
@@ -829,15 +802,7 @@ export default function DivisionDetailScreen() {
         cuadroCompleto={ligaCompletada}
         nombreCampeon={campeon?.equipoNombre ?? null}
         isPending={cambioEstadoMutation.isPending || leagueOptionsLoading || rondasLoading}
-        registrarParticipaciones={division.registrarParticipaciones ?? false}
-        registrarParticipacionesPending={guardandoCampo?.registrarParticipaciones !== undefined}
-        onToggleRegistrarParticipaciones={handleToggleRegistrarParticipaciones}
-        registrarGoleo={registrarGoleo}
-        registrarGoleoPending={guardandoCampo?.registrarGoleo !== undefined}
-        onToggleRegistrarGoleo={handleToggleRegistrarGoleo}
-        minPartidosEliminatoria={division?.minPartidosEliminatoria ?? 0}
-        minPartidosPending={guardandoCampo?.minPartidosEliminatoria !== undefined}
-        onChangeMinPartidos={handleChangeMinPartidos}
+        onConfigureRegistration={() => { setActionSheetOpen(false); setRegistrationError(null); setRegistrationOpen(true) }}
         onPublish={handlePublish}
         onRevertToBorrador={handleRevertToBorrador}
         onGeneratePlayoffs={handleGeneratePlayoffs}
@@ -848,6 +813,7 @@ export default function DivisionDetailScreen() {
         onReset={handleReset}
         dataLoading={actionSheetOpen && (leagueOptionsLoading || rondasLoading)}
       />
+      {registrationOpen ? <MatchRegistrationSheet initial={registrationPreferences(division)} faseLiga={capabilities.faseLiga} pending={updateDivision.isPending} error={registrationError} onSave={handleSaveRegistration} onClose={() => setRegistrationOpen(false)} /> : null}
       </ManagementAccessGate>
     </AuthGate>
   )

@@ -40,6 +40,8 @@ import { useAccountQuota } from "@/features/users/hooks/useAccountQuota"
 import { quotaExhaustedMessage, quotaIsExhausted } from "@/features/users/quota"
 import ManagementAccessGate from "@/features/billing/components/ManagementAccessGate"
 import DivisionPrizesEditor from "@/features/division/components/DivisionPrizesEditor"
+import MatchRegistrationEditor from '@/features/division/components/MatchRegistrationEditor'
+import { registrationPreferences } from '@/features/division/utils/match-registration'
 import { useAds } from "@/features/ads/context"
 
 interface FormContentProps {
@@ -295,6 +297,9 @@ function DivisionFormContent({ id, divisionIdParam, isEdit, division, lookups, c
             </View>
         </FormSection>
 
+        <FormSection title="Registro de partidos">
+          <MatchRegistrationEditor value={registrationPreferences(form)} onChange={(settings) => setForm((previous) => ({ ...previous, ...settings }))} faseLiga={faseLiga} disabled={saving} />
+        </FormSection>
         <View {...bindField("porCancha")}>
         <FormSection title="Días y horarios" hint="Define cuándo se pueden programar los partidos.">
             {canchas.length > 1 ? (

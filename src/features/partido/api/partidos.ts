@@ -1,6 +1,7 @@
 import { api, anonymousApi } from "@/infrastructure/api/client"
 import type { PartidoAnotacion, PartidoParticipacion, ParticipacionInput, ResultAnnotationInput, ScorerCandidate } from "../scoring"
 import { committed, notCommitted, withAmbiguousWriteRecovery } from "@/infrastructure/api/ambiguous-write"
+import { normalizedTarjetas, tarjetasFromParticipaciones, type Suspension, type TarjetaInput } from '../discipline'
 
 export interface PartidoResponse {
   id: string
@@ -30,6 +31,7 @@ export interface PartidoResponse {
   jornadasRecalculadas?: number
   anotaciones: PartidoAnotacion[]
   participaciones?: PartidoParticipacion[]
+  suspendidos?: Suspension[]
 }
 
 export interface UpdateResultInput {
@@ -41,6 +43,8 @@ export interface UpdateResultInput {
   penalesVisitante?: number | null
   allocations: ResultAnnotationInput[]
   participaciones?: ParticipacionInput[]
+  tarjetas?: TarjetaInput[]
+  permitirSuspendidos?: boolean
   notas?: string | null
 }
 
@@ -118,6 +122,11 @@ function resultMatches(partido: PartidoResponse, input: UpdateResultInput): bool
   if ((partido.penalesLocal ?? null) !== penalesLocal || (partido.penalesVisitante ?? null) !== penalesVisitante) return false
   if (input.notas !== undefined && (partido.notas ?? null) !== input.notas) return false
   if (input.estado === "FINALIZADO" && normalizedAllocations(partido.anotaciones ?? []) !== normalizedAllocations(input.allocations)) return false
+  if (input.tarjetas !== undefined && normalizedTarjetas(tarjetasFromParticipaciones(partido.participaciones)) !== normalizedTarjetas(input.tarjetas)) return false
+  if (input.participaciones !== undefined) {
+    const keys = (rows: { ladoMarcador: string; jugadorId: string | null }[]) => JSON.stringify(rows.map((row) => `${row.ladoMarcador}:${row.jugadorId}`).sort())
+    if (keys(partido.participaciones ?? []) !== keys(input.participaciones)) return false
+  }
   return true
 }
 
@@ -185,8 +194,10 @@ export interface RefereePartidoResponse {
   ligaNombre: string
   anotaciones: PartidoAnotacion[]
   participaciones: PartidoParticipacion[]
+  suspendidos?: Suspension[]
   registrarParticipaciones: boolean
   registrarGoleo: boolean
+  registrarTarjetas?: boolean
   usarPenalesEnEmpates: boolean
   jugadoresLocal: ScorerCandidate[]
   jugadoresVisitante: ScorerCandidate[]

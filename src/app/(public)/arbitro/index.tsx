@@ -15,6 +15,10 @@ import { getPlayoffFinalizationError } from "@/shared/utils/playoff-finalization
 import ScorerAllocationEditor from "@/features/partido/components/ScorerAllocationEditor"
 import { allocationsFromAnnotations, buildResultPayload, buildScorerCandidates, hasValidAllocations, hayGoleadoresCapturados, participacionesFromResponse, type ParticipacionInput, type ScorerAllocation } from "@/features/partido/scoring"
 import ParticipacionEditor from "@/features/partido/components/ParticipacionEditor"
+import TarjetasEditor from '@/features/partido/components/TarjetasEditor'
+import MatchDiscipline from '@/features/partido/components/MatchDiscipline'
+import { tarjetasFromParticipaciones, tarjetasDeParticipantes, type TarjetaInput } from '@/features/partido/discipline'
+import { matchRegistration } from '@/features/division/utils/match-registration'
 import { getRetryAfterSeconds, isRateLimitError } from "@/infrastructure/api/rate-limit"
 
 const createTipoInfo = (Palette: ThemePalette) => ({
@@ -57,12 +61,15 @@ export default function ArbitroScreen() {
   const [helpOpen, setHelpOpen] = useState(false)
   const [allocations, setAllocations] = useState<ScorerAllocation[]>([])
   const [participaciones, setParticipaciones] = useState<ParticipacionInput[]>([])
+  const [tarjetas, setTarjetas] = useState<TarjetaInput[]>([])
+  const registration = matchRegistration(partido)
   const [notas, setNotas] = useState("")
-  const [expandedSection, setExpandedSection] = useState<"participantes" | "goleadores" | null>("goleadores")
-  const toggleSection = (section: "participantes" | "goleadores") => setExpandedSection((current) => (current === section ? null : section))
+  const [expandedSection, setExpandedSection] = useState<"participantes" | "goleadores" | "tarjetas" | null>("goleadores")
+  const toggleSection = (section: "participantes" | "goleadores" | "tarjetas") => setExpandedSection((current) => (current === section ? null : section))
 
   const handleParticipacionesChange = (next: ParticipacionInput[]) => {
     setParticipaciones(next)
+    if (registration.tarjetas) setTarjetas((current) => tarjetasDeParticipantes(current, next))
   }
 
   useEffect(() => {
@@ -83,8 +90,9 @@ export default function ArbitroScreen() {
           setPenalesVisitante(data.penalesVisitante == null ? "" : String(data.penalesVisitante))
           setAllocations(allocationsFromAnnotations(data.anotaciones))
           setParticipaciones(participacionesFromResponse(data.participaciones))
+          setTarjetas(tarjetasFromParticipaciones(data.participaciones))
           setNotas(data.notas ?? "")
-          const hayGoleo = data.registrarGoleo || hayGoleadoresCapturados(data.anotaciones)
+          const hayGoleo = matchRegistration(data).goleadores || hayGoleadoresCapturados(data.anotaciones)
           setExpandedSection(
             data.registrarParticipaciones || (data.participaciones ?? []).length > 0 ? "participantes" : hayGoleo ? "goleadores" : null,
           )
@@ -136,18 +144,18 @@ export default function ArbitroScreen() {
       toast.error("Ingresa goles válidos")
       return
     }
-    if (!hasValidAllocations(allocations, gl, gv)) {
+    if (registration.goleadores && !hasValidAllocations(allocations, gl, gv)) {
       toast.error("Los goles asignados no pueden superar el marcador")
       return
     }
-    if (partido.registrarParticipaciones) {
+    if (registration.goleadores) {
       const unnamedScorer = allocations.some((item) => !participaciones.some((p) => p.ladoMarcador === item.ladoMarcador && p.jugadorId === item.jugadorId))
       if (unnamedScorer) {
         toast.error("Todos los goleadores deben estar registrados como participantes")
         return
       }
     }
-    if (!partido.registrarParticipaciones && (partido.participaciones ?? []).length > 0) {
+    if (registration.goleadores && !partido.registrarParticipaciones && (partido.participaciones ?? []).length > 0) {
       const historyKeys = new Set((partido.participaciones ?? []).map((p) => `${p.ladoMarcador}:${p.jugadorId}`))
       const scorerOutsideHistory = allocations.some((item) => !historyKeys.has(`${item.ladoMarcador}:${item.jugadorId}`))
       if (scorerOutsideHistory) {
@@ -168,7 +176,7 @@ export default function ArbitroScreen() {
     }
 
     setSubmitting(true)
-    const payload = buildResultPayload({ expectedVersion: partido.version, golesLocal: gl, golesVisitante: gv, penalesLocal: pl, penalesVisitante: pv, estado: "FINALIZADO", allocations: partido.registrarGoleo ? allocations : [], notas, ...(partido.registrarParticipaciones ? { participaciones } : {}) })
+    const payload = { ...buildResultPayload({ expectedVersion: partido.version, golesLocal: gl, golesVisitante: gv, penalesLocal: pl, penalesVisitante: pv, estado: "FINALIZADO", allocations: registration.goleadores ? allocations : [], notas, ...(registration.asistencias ? { participaciones } : {}) }), ...(registration.tarjetas ? { tarjetas } : {}) }
     client.updateResult(payload)
       .then((updated) => {
         setPartido((current) => current ? { ...current, ...updated, anotaciones: payload.allocations } : current)
@@ -187,6 +195,7 @@ export default function ArbitroScreen() {
             setPenalesVisitante(fresh.penalesVisitante == null ? "" : String(fresh.penalesVisitante))
             setAllocations(allocationsFromAnnotations(fresh.anotaciones))
             setParticipaciones(participacionesFromResponse(fresh.participaciones))
+            setTarjetas(tarjetasFromParticipaciones(fresh.participaciones))
             setNotas(fresh.notas ?? "")
           } catch (refreshError) {
             if (isRateLimitError(refreshError)) {
@@ -338,12 +347,15 @@ export default function ArbitroScreen() {
           </View>
 
           {partido.registrarParticipaciones || (partido.participaciones ?? []).length > 0 ? (
-            <ParticipacionEditor localName={equipoLocalNombre} visitorName={equipoVisitanteNombre} localPlayers={localParticipants} visitorPlayers={visitorParticipants} participaciones={participaciones} onChange={handleParticipacionesChange} disabled={finalized || submitting} readOnly={!partido.registrarParticipaciones} expanded={expandedSection === "participantes"} onToggle={() => toggleSection("participantes")} />
+            <ParticipacionEditor localName={equipoLocalNombre} visitorName={equipoVisitanteNombre} localPlayers={localParticipants} visitorPlayers={visitorParticipants} participaciones={participaciones} onChange={handleParticipacionesChange} disabled={finalized || submitting} readOnly={!partido.registrarParticipaciones} expanded={expandedSection === "participantes"} onToggle={() => toggleSection("participantes")} suspendidos={partido.suspendidos} />
           ) : null}
 
+          <MatchDiscipline suspendidos={partido.suspendidos} />
+          {registration.tarjetas || tarjetas.length > 0 ? <TarjetasEditor localName={equipoLocalNombre} visitorName={equipoVisitanteNombre} localPlayers={localParticipants} visitorPlayers={visitorParticipants} participaciones={participaciones} tarjetas={tarjetas} onChange={setTarjetas} disabled={finalized || submitting} readOnly={!registration.tarjetas} expanded={expandedSection === 'tarjetas'} onToggle={() => toggleSection('tarjetas')} /> : null}
+
           {/* Igual que en la app: apagado pero con goles ya capturados, se muestra deshabilitado. */}
-          {partido.registrarGoleo || hayGoleadoresCapturados(partido.anotaciones) ? (
-            <ScorerAllocationEditor localName={equipoLocalNombre} visitorName={equipoVisitanteNombre} localScore={Math.max(0, Number(localGoals) || 0)} visitorScore={Math.max(0, Number(visitorGoals) || 0)} localPlayers={localScorers} visitorPlayers={visitorScorers} allocations={allocations} onChange={setAllocations} disabled={finalized || submitting || !partido.registrarGoleo} participantes={participaciones} limitToParticipantes={partido.registrarParticipaciones} expanded={expandedSection === "goleadores"} onToggle={() => toggleSection("goleadores")} />
+          {registration.goleadores || hayGoleadoresCapturados(partido.anotaciones) ? (
+            <ScorerAllocationEditor localName={equipoLocalNombre} visitorName={equipoVisitanteNombre} localScore={Math.max(0, Number(localGoals) || 0)} visitorScore={Math.max(0, Number(visitorGoals) || 0)} localPlayers={localScorers} visitorPlayers={visitorScorers} allocations={allocations} onChange={setAllocations} disabled={finalized || submitting || !registration.goleadores} participantes={participaciones} limitToParticipantes expanded={expandedSection === "goleadores"} onToggle={() => toggleSection("goleadores")} />
           ) : null}
 
           {showPenales ? (

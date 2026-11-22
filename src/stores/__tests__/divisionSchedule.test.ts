@@ -295,6 +295,56 @@ describe('sortValidDays', () => {
 })
 
 describe('generateSlots', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it.each([
+    [2026, 10, 21, 'D', '2026-11-22'],
+    [2026, 10, 22, 'D', '2026-11-29'],
+    [2026, 7, 23, 'S', '2026-08-29'],
+    [2026, 0, 31, 'D', '2026-02-01'],
+    [2026, 11, 31, 'V', '2027-01-01'],
+  ])('programa desde mañana: %i-%i-%i, %s → %s', (year, month, day, dias, expected) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(year, month, day, 23, 30))
+    const slots = generateSlots(dias, '10:00 - 12:00', 60, 0, undefined, 2)
+    expect(slots).toHaveLength(2)
+    expect(slots.map((slot) => slot.fecha)).toEqual([expected, expected])
+  })
+
+  it('excluye los días pasados y hoy en una semana con varios días de juego', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 10, 21, 12))
+    const slots = generateSlots('L,S,D', '10:00 - 12:00', 60, 0)
+    expect(slots.map((slot) => slot.fecha)).toEqual(['2026-11-22', '2026-11-22'])
+  })
+
+  it('elige la próxima semana usando los días reales por cancha', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 10, 21, 12))
+    const courts = new Map([
+      ['sábado', { diasPartido: 'S', horarioPartido: '10:00 - 12:00' }],
+      ['domingo', { diasPartido: 'D', horarioPartido: '10:00 - 12:00' }],
+    ])
+    const slots = generateSlots('S', '10:00 - 12:00', 60, 0, undefined, 2, [...courts.keys()], courts)
+    expect(slots.map((slot) => [slot.fecha, slot.canchaId])).toEqual([
+      ['2026-11-22', 'domingo'], ['2026-11-22', 'domingo'],
+    ])
+  })
+
+  it('mantiene el domingo inmediato al reinicializar y sincronizar, y avanza tras generarlo', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 10, 21, 12))
+    const store = useDivisionScheduleStore.getState()
+    store.initSchedule('regresion-domingo', 'D', '10:00 - 12:00', 60, 0, undefined, 2)
+    store.initSchedule('regresion-domingo', 'D', '10:00 - 12:00', 60, 0, undefined, 2)
+    store.syncSchedule('regresion-domingo')
+    expect(useDivisionScheduleStore.getState().schedules['regresion-domingo'].slots.map((slot) => slot.fecha))
+      .toEqual(['2026-11-22', '2026-11-22'])
+    store.advanceSchedule('regresion-domingo', '2026-11-22')
+    expect(useDivisionScheduleStore.getState().schedules['regresion-domingo'].slots.map((slot) => slot.fecha))
+      .toEqual(['2026-11-29', '2026-11-29'])
+  })
+
   it('fills a full day before moving to next day', () => {
     // L,M,Mi,J,V 18:00-20:00, duracion=60 descanso=0 → 2 slots/day
     // refDate = 2026-07-20 (Monday) → Mon 18:00, Mon 19:00, Tue 18:00

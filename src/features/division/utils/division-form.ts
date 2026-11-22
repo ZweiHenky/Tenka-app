@@ -1,5 +1,6 @@
 import type { CourtScheduleRow, CreateDivisionInput, Division, LigaCanchaRef } from "@/domain/interfaces/league"
 import { calculateTimeRangeCapacity, parseTimeRanges, validateTimeRange } from "@/shared/utils/time-range"
+import { EMPTY_MATCH_REGISTRATION, registrationPreferences, type MatchRegistrationSettings } from './match-registration'
 
 /** Días y horario de la división en UNA cancha, tal como los edita el formulario. */
 export interface CourtFormEntry {
@@ -10,7 +11,7 @@ export interface CourtFormEntry {
 
 export const EMPTY_COURT_ENTRY: CourtFormEntry = { juega: false, diasPartido: "", horarioPartido: "" }
 
-export interface DivisionFormState {
+export interface DivisionFormState extends MatchRegistrationSettings {
   premios: PrizeFormEntry[]
   nombre: string
   maxEquipos: string
@@ -29,6 +30,7 @@ export interface DivisionFormState {
 }
 
 export const EMPTY_DIVISION_FORM: DivisionFormState = {
+  ...EMPTY_MATCH_REGISTRATION,
   premios: [],
   nombre: "",
   maxEquipos: "",
@@ -65,6 +67,7 @@ export function hydrateDivisionForm(
   if (!division) return { ...EMPTY_DIVISION_FORM, porCancha }
 
   return {
+    ...registrationPreferences(division),
     premios: (division.premios ?? []).map((prize) => ({
       tipo: prize.tipo, posicion: prize.posicion, titulo: prize.titulo,
       monto: prize.monto == null ? "" : String(prize.monto), descripcion: prize.descripcion ?? "",
@@ -199,6 +202,10 @@ export function buildDivisionPayload(
     // manipulado y dejar la división con datos de un formato que ya no aplica.
     ...(isEdit ? {} : { tipoCompetenciaId: form.tipoCompetenciaId }),
     usarPenalesEnEmpates: form.usarPenalesEnEmpates,
+    registrarParticipaciones: form.registrarParticipaciones,
+    registrarGoleo: form.registrarGoleo,
+    registrarTarjetas: form.registrarTarjetas,
+    minPartidosEliminatoria: form.minPartidosEliminatoria,
   }
 }
 

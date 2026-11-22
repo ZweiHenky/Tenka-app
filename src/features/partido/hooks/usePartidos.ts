@@ -88,6 +88,8 @@ export function useUpdatePartidoResult() {
       ])
       const cached = queryClient.getQueryData<PartidoResponse>(["partido", id])
       const before = previous ?? cached
+      // A corrected expulsion affects eligibility in other matches, including regular games.
+      queryClient.invalidateQueries({ queryKey: ['partido'], predicate: (query) => query.queryKey[1] !== id })
       queryClient.setQueryData<PartidoResponse>(["partido", id], (current) => current ? { ...current, ...partido } : partido)
       if (divisionId) {
         patchPartidoInJornadaCaches(queryClient, divisionId, partido)

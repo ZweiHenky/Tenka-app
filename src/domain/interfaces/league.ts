@@ -65,6 +65,7 @@ export interface DivisionConRelaciones {
   tipoCompetenciaId: string
   registrarParticipaciones: boolean
   registrarGoleo: boolean
+  registrarTarjetas?: boolean
   /** Partidos de la fase regular exigidos para alinear en eliminatorias. 0 = sin requisito. */
   minPartidosEliminatoria?: number
   usarPenalesEnEmpates: boolean
@@ -204,6 +205,7 @@ export interface Division {
   tipoCompetenciaId: string
   registrarParticipaciones: boolean
   registrarGoleo: boolean
+  registrarTarjetas?: boolean
   /** Partidos de la fase regular exigidos para alinear en eliminatorias. 0 = sin requisito. */
   minPartidosEliminatoria?: number
   usarPenalesEnEmpates: boolean
@@ -247,6 +249,7 @@ export interface CreateDivisionInput {
   horariosPorCancha?: CourtScheduleRow[]
   registrarParticipaciones?: boolean
   registrarGoleo?: boolean
+  registrarTarjetas?: boolean
   minPartidosEliminatoria?: number
   usarPenalesEnEmpates?: boolean
 }

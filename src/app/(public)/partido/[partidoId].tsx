@@ -11,6 +11,7 @@ import { usePartido } from "@/features/partido/hooks/usePartidos"
 import PublicMatchScoreCard from "@/features/partido/components/PublicMatchScoreCard"
 import MatchScorers from "@/features/partido/components/MatchScorers"
 import MatchLineups from "@/features/partido/components/MatchLineups"
+import MatchDiscipline from '@/features/partido/components/MatchDiscipline'
 
 export default function PublicPartidoDetailScreen() {
   const Palette = usePalette()
@@ -40,6 +41,7 @@ export default function PublicPartidoDetailScreen() {
           <PublicMatchScoreCard partido={partido} timeZone={partido.timeZone ?? "America/Mexico_City"} />
           <MatchScorers localName={localName} visitorName={visitorName} localScore={partido.golesLocal} visitorScore={partido.golesVisitante} annotations={partido.anotaciones ?? []} onPlayerPress={goToPlayer} />
           <MatchLineups localName={localName} visitorName={visitorName} participations={partido.participaciones ?? []} onPlayerPress={goToPlayer} />
+          <MatchDiscipline participaciones={partido.participaciones} suspendidos={partido.suspendidos} />
         </View>
       </PullToRefresh>
     </View>

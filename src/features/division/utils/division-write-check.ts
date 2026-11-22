@@ -12,7 +12,7 @@ import type { CourtScheduleRow, CreateDivisionInput, Division, DivisionPrizeInpu
 const CAMPOS_ESCALARES: (keyof CreateDivisionInput)[] = [
   "nombre", "maxEquipos", "arbitraje", "diasPartido", "horarioPartido", "duracionPartido", "descanso",
   "estadoLigaId", "categoriaId", "tipoId", "tipoCompetenciaId",
-  "registrarParticipaciones", "registrarGoleo", "usarPenalesEnEmpates", "minPartidosEliminatoria",
+  "registrarParticipaciones", "registrarGoleo", "registrarTarjetas", "usarPenalesEnEmpates", "minPartidosEliminatoria",
 ]
 
 /** Orden y forma estables, para que dos configuraciones equivalentes se comparen iguales. */

@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from "react"
+import { matchRegistration } from '@/features/division/utils/match-registration'
 import { View, Text, TouchableOpacity, Image, ActivityIndicator, Linking, Share } from "react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -185,7 +186,7 @@ export default function PublicLeagueScreen() {
   const { data: campeon = null } = useDivisionCampeon(currentDivisionId, isFocused)
   const capabilities = capabilitiesFor(formatFromCodigo(currentDivision?.tipoCompetencia?.codigo))
   // `!== false` a propósito: una respuesta vieja sin el campo no debe apagar la pestaña.
-  const tabKeys = publicDivisionTabs(capabilities.faseLiga, hayPartidosDeEliminatoria(rondas), currentDivision?.registrarGoleo !== false)
+  const tabKeys = publicDivisionTabs(capabilities.faseLiga, hayPartidosDeEliminatoria(rondas), matchRegistration(currentDivision).goleadores)
   // Un enlace a ?tab=posiciones sobre un cuadro puro dejaría la pantalla en blanco.
   const activeTab: PublicDivisionTab = tabKeys.includes(tab) ? tab : "info"
 

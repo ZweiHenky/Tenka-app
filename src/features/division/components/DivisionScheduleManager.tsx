@@ -11,7 +11,7 @@ import ErrorState from "@/shared/components/ErrorState"
 import PullToRefresh from "@/shared/components/PullToRefresh"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import ConfirmationModal from "@/shared/components/ConfirmationModal"
-import { useDivisionScheduleStore, canDeleteSlot, computeRefDateFromJornada, ensureUniqueSlotIds, getActiveSlots, isSlotManual, localDateFromString, reconcilePlayoffSlots, slotOccupancyKey, SLOT_DISTRIBUTION_VERSION, type CourtScheduleConfig, type TimeSlotConfig } from "@/stores/divisionSchedule"
+import { useDivisionScheduleStore, canDeleteSlot, computeRefDateFromJornada, ensureUniqueSlotIds, getActiveSlots, isSlotManual, localDateFromString, reconcilePlayoffSlots, slotOccupancyKey, SLOT_DISTRIBUTION_VERSION, weekMondayFor, type CourtScheduleConfig, type TimeSlotConfig } from "@/stores/divisionSchedule"
 import { parseDiasPartido } from "@/shared/utils/parse-dias-partido"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { jornadaApi } from "@/features/jornada/api/jornadas"
@@ -411,15 +411,16 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
   // Sync schedule if refDate is out of sync with last jornada
   useEffect(() => {
     if (!lastJornadaLoaded) return
-    const expectedRefDate = lastJornada?.fechaInicio
-      ? computeRefDateFromJornada(lastJornada.fechaInicio)
-      : computeRefDateFromJornada(new Date().toISOString())
-    if (!expectedRefDate) return
-    if (schedule?.refDate && schedule.refDate !== expectedRefDate) {
-      advanceSchedule(divisionId!, lastJornada?.fechaInicio)
+    const expectedMonday = weekMondayFor(
+      lastJornada?.fechaInicio ? computeRefDateFromJornada(lastJornada.fechaInicio) : undefined,
+      division?.diasPartido ?? '',
+      courtSchedules,
+    )
+    if (schedule?.refDate && localDateFromString(schedule.refDate).getTime() !== expectedMonday.getTime()) {
+      advanceSchedule(divisionId!, lastJornada?.fechaInicio, { faseLiga })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastJornadaLoaded, lastJornada?.fechaInicio, schedule?.refDate])
+  }, [lastJornadaLoaded, lastJornada?.fechaInicio, schedule?.refDate, division?.diasPartido, courtSchedules, faseLiga])
 
   const equiposHabilitados = useMemo(() => {
     const habSet = new Set(habilitados ?? [])

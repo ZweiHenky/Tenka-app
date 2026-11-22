@@ -1,5 +1,6 @@
 import { api } from "@/infrastructure/api/client"
 import type { PartidoAnotacion, PartidoParticipacion } from "@/features/partido/scoring"
+import type { Suspension } from '@/features/partido/discipline'
 
 export interface JornadaResponse {
   id: string
@@ -36,6 +37,7 @@ export interface PartidoResponse {
   arbitros?: { id: string; nombre: string }[]
   anotaciones?: PartidoAnotacion[]
   participaciones?: PartidoParticipacion[]
+  suspendidos?: Suspension[]
 }
 
 interface ApiRes<T> {

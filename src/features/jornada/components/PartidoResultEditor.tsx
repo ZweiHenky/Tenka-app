@@ -10,6 +10,10 @@ import { getPlayoffFinalizationError } from "@/shared/utils/playoff-finalization
 import { getActionHelp, secondaryActions } from "@/features/jornada/utils/partido-acciones"
 import ScorerAllocationEditor from "@/features/partido/components/ScorerAllocationEditor"
 import ParticipacionEditor from "@/features/partido/components/ParticipacionEditor"
+import TarjetasEditor from '@/features/partido/components/TarjetasEditor'
+import MatchDiscipline from '@/features/partido/components/MatchDiscipline'
+import { tarjetasFromParticipaciones, tarjetasDeParticipantes, type TarjetaInput } from '@/features/partido/discipline'
+import { matchRegistration } from '@/features/division/utils/match-registration'
 import { allocationsFromAnnotations, hasValidAllocations, hayGoleadoresCapturados, isResultEditable, participacionesFromResponse, type ParticipacionInput, type ScorerAllocation, type ScorerCandidate } from "@/features/partido/scoring"
 
 const ESTADO_LABELS: Record<string, string> = {
@@ -32,8 +36,9 @@ interface Props {
   isUpdating: boolean
   registrarParticipaciones?: boolean
   registrarGoleo?: boolean
+  registrarTarjetas?: boolean
   usarPenalesEnEmpates?: boolean
-  onSave: (golesLocal: number, golesVisitante: number, estado: string, anotaciones: ScorerAllocation[], penalesLocal?: number, penalesVisitante?: number, tipoPartido?: string, participaciones?: ParticipacionInput[], notas?: string | null) => void
+  onSave: (golesLocal: number, golesVisitante: number, estado: string, anotaciones: ScorerAllocation[], penalesLocal?: number, penalesVisitante?: number, tipoPartido?: string, participaciones?: ParticipacionInput[], notas?: string | null, tarjetas?: TarjetaInput[]) => void
   onReplaceTeam?: (side: "local" | "visitor") => void
   canReplaceTeams?: boolean
   multiplesCanchas?: boolean
@@ -46,11 +51,12 @@ interface Props {
   minimoEliminatoria?: number
 }
 
-function PartidoResultEditorForm({ partido, isUpdating, registrarParticipaciones = false, registrarGoleo = true, usarPenalesEnEmpates = true, onSave, onReplaceTeam, canReplaceTeams = false, multiplesCanchas = false, localPlayers = [], visitorPlayers = [], localParticipantPlayers = localPlayers, visitorParticipantPlayers = visitorPlayers, partidosPorJugador, minimoEliminatoria }: Props) {
+function PartidoResultEditorForm({ partido, isUpdating, registrarParticipaciones = false, registrarGoleo = true, registrarTarjetas, usarPenalesEnEmpates = true, onSave, onReplaceTeam, canReplaceTeams = false, multiplesCanchas = false, localPlayers = [], visitorPlayers = [], localParticipantPlayers = localPlayers, visitorParticipantPlayers = visitorPlayers, partidosPorJugador, minimoEliminatoria }: Props) {
   const Palette = usePalette()
   const ACTION_HELP = getActionHelp(Palette)
   const TIPO_INFO = createTipoInfo(Palette)
   const toast = useToast()
+  const registration = matchRegistration({ registrarParticipaciones, registrarGoleo, registrarTarjetas })
   const arbitros = partido.arbitros?.map((arbitro) => arbitro.nombre).filter(Boolean).join(", ") ?? ""
   const [golesLocal, setGolesLocal] = useState(() => partido.estado === "PROGRAMADO" || !partido.estado ? "" : String(partido.golesLocal))
   const [golesVisitante, setGolesVisitante] = useState(() => partido.estado === "PROGRAMADO" || !partido.estado ? "" : String(partido.golesVisitante))
@@ -60,20 +66,22 @@ function PartidoResultEditorForm({ partido, isUpdating, registrarParticipaciones
   const [correcting, setCorrecting] = useState(false)
   const [allocations, setAllocations] = useState<ScorerAllocation[]>(() => allocationsFromAnnotations(partido.anotaciones))
   const [participaciones, setParticipaciones] = useState<ParticipacionInput[]>(() => participacionesFromResponse(partido.participaciones))
+  const [tarjetas, setTarjetas] = useState<TarjetaInput[]>(() => tarjetasFromParticipaciones(partido.participaciones))
   const [notas, setNotas] = useState(() => partido.notas ?? "")
   const hasParticipantes = registrarParticipaciones || (partido.participaciones ?? []).length > 0
   // Con el goleo apagado el editor sigue apareciendo si el partido ya tiene goleadores, pero
   // deshabilitado: esconderlo dejaría esos goles invisibles e incorregibles.
   // Sobre lo persistido, no sobre el estado editable: mirando `allocations`, la tarjeta
   // desaparecería a media edición en cuanto se vaciaran los goleadores.
-  const hasGoleadores = registrarGoleo || hayGoleadoresCapturados(partido.anotaciones)
-  const [expandedSection, setExpandedSection] = useState<"participantes" | "goleadores" | null>(
+  const hasGoleadores = registration.goleadores || hayGoleadoresCapturados(partido.anotaciones)
+  const [expandedSection, setExpandedSection] = useState<"participantes" | "goleadores" | "tarjetas" | null>(
     hasParticipantes ? "participantes" : hasGoleadores ? "goleadores" : null,
   )
-  const toggleSection = (section: "participantes" | "goleadores") => setExpandedSection((current) => (current === section ? null : section))
+  const toggleSection = (section: "participantes" | "goleadores" | "tarjetas") => setExpandedSection((current) => (current === section ? null : section))
 
   const handleParticipacionesChange = (next: ParticipacionInput[]) => {
     setParticipaciones(next)
+    if (registration.tarjetas) setTarjetas((current) => tarjetasDeParticipantes(current, next))
   }
 
   const parseGoles = () => {
@@ -103,18 +111,18 @@ function PartidoResultEditorForm({ partido, isUpdating, registrarParticipaciones
 
     const parsed = parseGoles()
     if (!parsed) return
-    if (parsed.gl < 0 || parsed.gv < 0 || !hasValidAllocations(allocations, parsed.gl, parsed.gv)) {
+    if (parsed.gl < 0 || parsed.gv < 0 || (registration.goleadores && !hasValidAllocations(allocations, parsed.gl, parsed.gv))) {
       toast.error("Los goles asignados no pueden superar el marcador")
       return
     }
-    if (registrarParticipaciones) {
+    if (registration.goleadores) {
       const unnamedScorer = allocations.some((item) => !participaciones.some((p) => p.ladoMarcador === item.ladoMarcador && p.jugadorId === item.jugadorId))
       if (unnamedScorer) {
         toast.error("Todos los goleadores deben estar registrados como participantes")
         return
       }
     }
-    if (!registrarParticipaciones && (partido.participaciones ?? []).length > 0) {
+    if (registration.goleadores && !registrarParticipaciones && (partido.participaciones ?? []).length > 0) {
       const historyKeys = new Set((partido.participaciones ?? []).map((p) => `${p.ladoMarcador}:${p.jugadorId}`))
       const scorerOutsideHistory = allocations.some((item) => !historyKeys.has(`${item.ladoMarcador}:${item.jugadorId}`))
       if (scorerOutsideHistory) {
@@ -137,7 +145,7 @@ function PartidoResultEditorForm({ partido, isUpdating, registrarParticipaciones
       }
     }
 
-    onSave(parsed.gl, parsed.gv, "FINALIZADO", registrarGoleo ? allocations : [], requierePenales ? (penales?.pl ?? undefined) : undefined, requierePenales ? (penales?.pv ?? undefined) : undefined, partido.tipoPartido, registrarParticipaciones ? participaciones : undefined, notas)
+    onSave(parsed.gl, parsed.gv, "FINALIZADO", registration.goleadores ? allocations : [], requierePenales ? (penales?.pl ?? undefined) : undefined, requierePenales ? (penales?.pv ?? undefined) : undefined, partido.tipoPartido, registrarParticipaciones ? participaciones : undefined, notas, registration.tarjetas ? tarjetas : undefined)
   }
 
   const handleSecondary = (targetEstado: string) => {
@@ -268,11 +276,14 @@ function PartidoResultEditorForm({ partido, isUpdating, registrarParticipaciones
         </View>
 
         {hasParticipantes ? (
-          <ParticipacionEditor localName={equipoLocalNombre} visitorName={equipoVisitanteNombre} localPlayers={localParticipantPlayers} visitorPlayers={visitorParticipantPlayers} participaciones={participaciones} onChange={handleParticipacionesChange} disabled={inputsDisabled || isUpdating} readOnly={!registrarParticipaciones} expanded={expandedSection === "participantes"} onToggle={() => toggleSection("participantes")} partidosPorJugador={partidosPorJugador} minimoEliminatoria={minimoEliminatoria} />
+          <ParticipacionEditor localName={equipoLocalNombre} visitorName={equipoVisitanteNombre} localPlayers={localParticipantPlayers} visitorPlayers={visitorParticipantPlayers} participaciones={participaciones} onChange={handleParticipacionesChange} disabled={inputsDisabled || isUpdating} readOnly={!registrarParticipaciones} expanded={expandedSection === "participantes"} onToggle={() => toggleSection("participantes")} partidosPorJugador={partidosPorJugador} minimoEliminatoria={minimoEliminatoria} suspendidos={partido.suspendidos} allowSelectingSuspended />
         ) : null}
 
+        <MatchDiscipline suspendidos={partido.suspendidos} />
+        {registration.tarjetas || tarjetas.length > 0 ? <TarjetasEditor localName={equipoLocalNombre} visitorName={equipoVisitanteNombre} localPlayers={localParticipantPlayers} visitorPlayers={visitorParticipantPlayers} participaciones={participaciones} tarjetas={tarjetas} onChange={setTarjetas} disabled={inputsDisabled || isUpdating} readOnly={!registration.tarjetas} expanded={expandedSection === 'tarjetas'} onToggle={() => toggleSection('tarjetas')} /> : null}
+
         {hasGoleadores ? (
-          <ScorerAllocationEditor localName={equipoLocalNombre} visitorName={equipoVisitanteNombre} localScore={Math.max(0, parseInt(golesLocal, 10) || 0)} visitorScore={Math.max(0, parseInt(golesVisitante, 10) || 0)} localPlayers={localPlayers} visitorPlayers={visitorPlayers} allocations={allocations} onChange={setAllocations} disabled={inputsDisabled || isUpdating || !registrarGoleo} participantes={participaciones} limitToParticipantes={registrarParticipaciones} expanded={expandedSection === "goleadores"} onToggle={() => toggleSection("goleadores")} />
+          <ScorerAllocationEditor localName={equipoLocalNombre} visitorName={equipoVisitanteNombre} localScore={Math.max(0, parseInt(golesLocal, 10) || 0)} visitorScore={Math.max(0, parseInt(golesVisitante, 10) || 0)} localPlayers={localPlayers} visitorPlayers={visitorPlayers} allocations={allocations} onChange={setAllocations} disabled={inputsDisabled || isUpdating || !registration.goleadores} participantes={participaciones} limitToParticipantes expanded={expandedSection === "goleadores"} onToggle={() => toggleSection("goleadores")} />
         ) : null}
 
         {mostrarPenales ? (

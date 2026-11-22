@@ -43,6 +43,9 @@ export interface PartidoParticipacion {
   jugadorNombre?: string | null
   equipoNombre?: string | null
   dorsal?: number | null
+  amarillas?: number
+  rojaDirecta?: boolean
+  suspensionAutorizada?: boolean
 }
 
 export interface ResultPayload {
