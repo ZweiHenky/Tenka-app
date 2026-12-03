@@ -11,6 +11,7 @@ import { useLeague } from "@/features/league/hooks/useLeagues"
 import { bannerRoute, InterstitialBudget, managementActionRoute, shouldUseLiveAds, type AdOpportunity } from "./policy"
 import { discardInterstitial, initializeAds, openAdPrivacy, prepareInterstitial, showInterstitial, type AdsSdk } from "./native"
 import { AdsContext } from "./context"
+import { ADS_ENABLED } from "./config"
 
 export function AdsProvider({ children }: { children: ReactNode }) {
   const { isActive: tourActive } = useTourGuide()
@@ -31,16 +32,16 @@ export function AdsProvider({ children }: { children: ReactNode }) {
   const organizer = user?.rol === "LIGA"
   const account = useQuery({
     queryKey: adFreeKey(user?.id), queryFn: adFreeApi.state,
-    enabled: Platform.OS === "android" && organizer && !isPending,
-    staleTime: 15_000, refetchInterval: organizer ? 60_000 : false,
+    enabled: ADS_ENABLED && Platform.OS === "android" && organizer && !isPending,
+    staleTime: 15_000, refetchInterval: ADS_ENABLED && organizer ? 60_000 : false,
   })
-  const league = useLeague(publicLeague ? params.id ?? "" : "", Platform.OS === "android" && publicLeague)
+  const league = useLeague(publicLeague ? params.id ?? "" : "", ADS_ENABLED && Platform.OS === "android" && publicLeague)
   const accountCoverage = account.data?.management?.code === "PLAN_1"
     ? { adsSuppressed: true, validUntil: account.data.management.paidUntil } : undefined
   const accountSuppressed = useAdCoverage(accountCoverage)
   const leagueSuppressed = useAdCoverage(league.data?.adCoverage)
   const accountKnown = !isPending && (!organizer || account.isSuccess)
-  const allowed = Platform.OS === "android" && accountKnown && user?.rol !== "ADMINISTRADOR" && !accountSuppressed
+  const allowed = ADS_ENABLED && Platform.OS === "android" && accountKnown && user?.rol !== "ADMINISTRADOR" && !accountSuppressed
     && (!publicLeague || (league.isSuccess && !!league.data.adCoverage && !leagueSuppressed))
   const presentationBlocked = blocked || tourActive
   const bannerAllowed = allowed && !presentationBlocked && bannerRoute(segments)
@@ -73,7 +74,7 @@ export function AdsProvider({ children }: { children: ReactNode }) {
   }, [allowed, sdk, live])
 
   useEffect(() => {
-    if (Platform.OS !== "android") return
+    if (!ADS_ENABLED || Platform.OS !== "android") return
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") {
         if (organizer) void refetchAccount()
@@ -106,7 +107,7 @@ export function AdsProvider({ children }: { children: ReactNode }) {
   }, [sdk, live, budget])
 
   const privacy = useCallback(async () => {
-    if (Platform.OS !== "android") return
+    if (!ADS_ENABLED || Platform.OS !== "android") return
     const release = blockPresentation()
     setSdk(null)
     try { await openAdPrivacy() } finally { release(); setPrivacyVersion((value) => value + 1) }

@@ -17,7 +17,16 @@ const AUTH_MESSAGES: Record<string, string> = {
   INVALID_PHONE_NUMBER: "El número de teléfono no es válido.",
   PHONE_NUMBER_EXIST: "Este número ya está vinculado a otra cuenta.",
   POPUP_CLOSED: "Se cerró el inicio de sesión antes de completarse.",
-  ACCESS_DENIED: "Google no autorizó el inicio de sesión.",
+  ACCESS_DENIED: "No se autorizó el inicio de sesión.",
+  ERR_REQUEST_CANCELED: "Se canceló el inicio de sesión con Apple.",
+  ERR_REQUEST_FAILED: "Apple no pudo completar la autorización. Inténtalo de nuevo.",
+  ERR_REQUEST_UNKNOWN: "Apple no pudo completar la autorización. Inténtalo de nuevo.",
+  ERR_REQUEST_NOT_HANDLED: "El dispositivo no pudo procesar el inicio de sesión con Apple.",
+  ERR_INVALID_RESPONSE: "Apple devolvió una respuesta no válida. Inténtalo de nuevo.",
+  APPLE_SIGN_IN_UNAVAILABLE: "El inicio de sesión con Apple no está disponible en este dispositivo.",
+  APPLE_IDENTITY_TOKEN_MISSING: "Apple no devolvió la autorización necesaria. Inténtalo de nuevo.",
+  APPLE_SESSION_MISSING: "Apple autorizó el acceso, pero no se pudo guardar tu sesión en Tenka. Inténtalo de nuevo.",
+  INVALID_ID_TOKEN: "No se pudo validar la autorización de Apple. Inténtalo de nuevo; si continúa, contacta a soporte.",
 }
 
 export function getAuthErrorMessage(error: unknown, fallback: string): string {

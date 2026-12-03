@@ -8,12 +8,14 @@ import { useAds } from "./context"
 import { adFreeKey, type AdFreeState } from "@/features/billing/ad-free"
 
 const mocks = vi.hoisted(() => ({
+  adsEnabled: true,
   session: { data: null as { user: { id: string; rol: string } } | null, isPending: false },
   route: ["(drawer)"] as string[],
   league: { isSuccess: true, data: { adCoverage: { adsSuppressed: false, validUntil: null as string | null } }, refetch: vi.fn() },
   state: vi.fn(), initialize: vi.fn(), prepare: vi.fn(), discard: vi.fn(), show: vi.fn(),
   privacy: vi.fn(), tour: { isActive: false },
 }))
+vi.mock("./config", () => ({ get ADS_ENABLED() { return mocks.adsEnabled } }))
 vi.mock("react-native", () => ({
   Platform: { OS: "android" }, Keyboard: { isVisible: () => false },
   AppState: { addEventListener: () => ({ remove: vi.fn() }) },
@@ -38,6 +40,7 @@ function state(code: "FREE" | "PLAN_1", paidUntil: string | null = null) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.adsEnabled = true
   vi.stubGlobal("__DEV__", true)
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { callback(0); return 1 })
   mocks.session.data = null
@@ -52,6 +55,29 @@ beforeEach(() => {
 afterEach(() => { cleanup(); client?.clear(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe("authoritative ad coverage and presentation", () => {
+  it.each([null, "LIGA", "CAPITAN", "JUGADOR", "ADMINISTRADOR"])("pauses all ad loading and presentation for %s", async (rol) => {
+    mocks.adsEnabled = false
+    mocks.session.data = rol ? { user: { id: "free", rol } } : null
+    const hook = setup()
+    expect(hook.result.current.bannerAllowed).toBe(false)
+    expect(hook.result.current.sdk).toBeNull()
+    mocks.route = ["(public)", "liga", "[id]"]
+    hook.rerender()
+    expect(hook.result.current.bannerAllowed).toBe(false)
+    await act(async () => {
+      await hook.result.current.opportunity("public-tab")
+      await hook.result.current.privacy()
+    })
+    mocks.route = ["(drawer)", "leagues", "league-form"]
+    hook.rerender()
+    await act(async () => { await hook.result.current.opportunity("management-success") })
+    expect(mocks.initialize).not.toHaveBeenCalled()
+    expect(mocks.prepare).not.toHaveBeenCalled()
+    expect(mocks.show).not.toHaveBeenCalled()
+    expect(mocks.privacy).not.toHaveBeenCalled()
+    expect(mocks.state).not.toHaveBeenCalled()
+  })
+
   it("allows anonymous free consultation, but never requests ads for a covered public league", async () => {
     mocks.route = ["(public)", "liga", "[id]"]
     mocks.league.data.adCoverage = { adsSuppressed: true, validUntil: new Date(Date.now() + 600_000).toISOString() }

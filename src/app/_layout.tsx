@@ -19,6 +19,7 @@ import { useThemeStore } from "@/stores/themeStore"
 import { ToastProvider } from "@/shared/components/Toast"
 import { NotificationBootstrap } from "@/infrastructure/notifications/NotificationBootstrap"
 import { BillingBootstrap } from "@/infrastructure/billing/BillingBootstrap"
+import { PlatformBootstrap } from "@/infrastructure/platform/PlatformBootstrap"
 import { AdsProvider } from "@/features/ads/AdsProvider"
 import { NotificationPermissionProvider } from "@/features/notification/NotificationPermissionProvider"
 
@@ -124,6 +125,7 @@ export default function RootLayout() {
             </Stack>
             <NotificationBootstrap />
             <BillingBootstrap />
+            <PlatformBootstrap />
             </NotificationPermissionProvider>
             </AdsProvider>
           </BottomSheetModalProvider>

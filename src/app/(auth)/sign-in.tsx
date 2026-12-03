@@ -5,6 +5,7 @@ import { usePalette } from "@/constants/theme"
 import { createSignInStyles } from "@/features/auth/screens/SignIn.styles"
 import { authClient } from "@/infrastructure/auth/client"
 import { getAuthErrorMessage } from "@/infrastructure/auth/errors"
+import { isAppleSignInCancelled, signInWithApple } from "@/infrastructure/auth/apple-sign-in"
 import { useToast } from "@/shared/components/Toast"
 import ErrorState from "@/shared/components/ErrorState"
 import { Ionicons } from "@expo/vector-icons"
@@ -14,6 +15,7 @@ export default function SignInScreen() {
   const Palette = usePalette()
   const styles = useMemo(() => createSignInStyles(Palette), [Palette])
   const [isSigningIn, setIsSigningIn] = useState(false)
+  const [signInError, setSignInError] = useState<string | null>(null)
   const { data: session, error: sessionError, isPending, refetch: refetchSession } = authClient.useSession()
   const toast = useToast()
 
@@ -41,6 +43,7 @@ export default function SignInScreen() {
 
   const handleGoogle = async () => {
     if (isSigningIn) return
+    setSignInError(null)
     setIsSigningIn(true)
     try {
       const { error } = await authClient.signIn.social({
@@ -57,15 +60,19 @@ export default function SignInScreen() {
 
   const handleApple = async () => {
     if (isSigningIn) return
+    setSignInError(null)
     setIsSigningIn(true)
     try {
-      const { error } = await authClient.signIn.social({
-        provider: "apple",
-        callbackURL: "/(drawer)",
-      })
-      if (error) toast.error(getAuthErrorMessage(error, "No se pudo iniciar sesión con Apple."))
+      await signInWithApple()
+      await refetchSession()
     } catch (error) {
-      toast.error(getAuthErrorMessage(error, "No se pudo iniciar sesión con Apple."))
+      if (isAppleSignInCancelled(error)) {
+        toast.info("Se canceló el inicio de sesión con Apple.")
+      } else {
+        const message = getAuthErrorMessage(error, "No se pudo iniciar sesión con Apple. Inténtalo de nuevo.")
+        setSignInError(message)
+        toast.error(message)
+      }
     } finally {
       setIsSigningIn(false)
     }
@@ -113,6 +120,7 @@ export default function SignInScreen() {
             )}
           </TouchableOpacity>
         </View>
+        {signInError ? <Text selectable accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: Palette.danger, textAlign: "center" }}>{signInError}</Text> : null}
       </View>
 
       <View style={styles.footer}>

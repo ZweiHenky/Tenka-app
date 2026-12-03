@@ -3,6 +3,7 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { Fonts, Gap, Pad, Radius, usePalette } from '@/constants/theme'
 import type { ParticipacionInput, ScorerCandidate } from '../scoring'
 import { tarjetaLabel, type TarjetaInput } from '../discipline'
+import { RegistrationTeamHeader, RegistrationPlayerIdentity, compareRegistrationPlayers } from './MatchRegistrationIdentity'
 
 interface Props {
   localName: string
@@ -35,16 +36,17 @@ export default function TarjetasEditor(props: Props) {
         {(['LOCAL', 'VISITANTE'] as const).map((side) => {
           const players = side === 'LOCAL' ? props.localPlayers : props.visitorPlayers
           const participants = props.participaciones.filter((row) => row.ladoMarcador === side)
+            .sort((a, b) => compareRegistrationPlayers(players.find((p) => p.id === a.jugadorId), players.find((p) => p.id === b.jugadorId)))
           const visible = props.readOnly ? participants.filter((row) => props.tarjetas.some((card) => card.jugadorId === row.jugadorId && card.ladoMarcador === side)) : participants
           return <View key={side} style={{ gap: Gap.sm }}>
-            <Text style={{ color: palette.text, fontFamily: Fonts.semiBold }}>{side === 'LOCAL' ? props.localName : props.visitorName}</Text>
+            <RegistrationTeamHeader side={side} name={side === 'LOCAL' ? props.localName : props.visitorName} />
             {visible.length === 0 ? <Text style={{ color: palette.textMuted, fontSize: 12 }}>{props.readOnly ? 'Sin tarjetas registradas.' : 'Registra la asistencia para asignar tarjetas.'}</Text> : null}
             {visible.map((participant) => {
               const player = players.find((row) => row.id === participant.jugadorId)
               const card = props.tarjetas.find((row) => row.jugadorId === participant.jugadorId && row.ladoMarcador === side) ?? { amarillas: 0, rojaDirecta: false }
               const expelled = card.amarillas === 2 || card.rojaDirecta
               return <View key={participant.jugadorId} style={{ gap: Gap.sm, padding: Pad.md, backgroundColor: palette.surfaceLight, borderRadius: Radius.lg }}>
-                <Text style={{ color: palette.text, fontFamily: Fonts.medium }}>{player?.dorsal != null ? `#${player.dorsal} ` : ''}{player?.nombre ?? 'Jugador'}</Text>
+                <View style={{ flexDirection: 'row' }}><RegistrationPlayerIdentity player={player} /></View>
                 <Text selectable style={{ color: expelled ? palette.danger : palette.warning, fontSize: 12 }}>{tarjetaLabel(card)}</Text>
                 {!props.readOnly ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Gap.sm }}>
                   {[0, 1, 2].map((count) => <TouchableOpacity key={count} accessibilityRole="button" accessibilityLabel={`${count} amarillas para ${player?.nombre ?? 'jugador'}`} accessibilityState={{ selected: card.amarillas === count, disabled: props.disabled }} disabled={props.disabled} onPress={() => setCard(participant, count, count === 2 ? false : card.rojaDirecta)} style={{ minHeight: 44, padding: Pad.sm, borderRadius: Radius.md, backgroundColor: card.amarillas === count ? palette.warning10 : palette.surface, borderWidth: 1, borderColor: card.amarillas === count ? palette.warning : palette.border, opacity: props.disabled ? 0.5 : 1 }}><Text style={{ color: palette.text }}>{count} amarillas</Text></TouchableOpacity>)}

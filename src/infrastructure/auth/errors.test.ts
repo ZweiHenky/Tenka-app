@@ -17,4 +17,10 @@ describe("getAuthErrorMessage", () => {
   it("keeps existing auth code mappings", () => {
     expect(getAuthErrorMessage({ code: "INVALID_OTP" }, "fallback")).toContain("incorrecto")
   })
+
+  it("explains Apple authorization and missing-session failures", () => {
+    expect(getAuthErrorMessage({ code: "INVALID_ID_TOKEN" }, "fallback")).toContain("validar")
+    expect(getAuthErrorMessage({ code: "APPLE_SESSION_MISSING" }, "fallback")).toContain("guardar tu sesión")
+    expect(getAuthErrorMessage({ code: "ERR_REQUEST_CANCELED" }, "fallback")).toContain("canceló")
+  })
 })

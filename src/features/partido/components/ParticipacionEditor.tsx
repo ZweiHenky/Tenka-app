@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Image, Text, TouchableOpacity, View } from "react-native"
+import { Text, TouchableOpacity, View } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
 import { Fonts, Gap, Pad, usePalette, Radius } from "@/constants/theme"
 import { BottomSheetFlatList } from "@gorhom/bottom-sheet"
@@ -7,6 +7,7 @@ import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import { isParticipant, toggleParticipacion, type ParticipacionInput, type ScoreSide, type ScorerCandidate } from "../scoring"
 import type { Suspension } from '../discipline'
 import { useToast } from '@/shared/components/Toast'
+import { RegistrationTeamHeader, RegistrationPlayerIdentity, compareRegistrationPlayers } from "./MatchRegistrationIdentity"
 
 interface Props {
   localName: string
@@ -53,11 +54,12 @@ export default function ParticipacionEditor(props: Props) {
 
   const renderSide = (side: ScoreSide, name: string, players: ScorerCandidate[]) => {
     const rows = props.participaciones.filter((item) => item.ladoMarcador === side)
+      .sort((a, b) => compareRegistrationPlayers(players.find((p) => p.id === a.jugadorId), players.find((p) => p.id === b.jugadorId)))
     return (
       <View style={{ gap: Gap.sm, padding: Pad.md, backgroundColor: Palette.surfaceLight, borderRadius: Radius.lg, borderWidth: 1, borderColor: Palette.border }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: Gap.sm }}>
           <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={{ color: Palette.text, fontFamily: Fonts.semiBold, fontSize: 13 }}>{name}</Text>
+            <RegistrationTeamHeader side={side} name={name} />
             <Text style={{ color: Palette.textMuted, fontFamily: Fonts.sans, fontSize: 11 }}>{rows.length} asistencia{rows.length === 1 ? "" : "s"}</Text>
           </View>
           {!readOnly ? (
@@ -72,10 +74,7 @@ export default function ParticipacionEditor(props: Props) {
           const player = players.find((item) => item.id === row.jugadorId)
           return (
             <View key={row.jugadorId} style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm }}>
-              <View style={{ width: 30, height: 30, borderRadius: Radius.full, overflow: "hidden", backgroundColor: Palette.surface }}>
-                {player?.foto ? <Image source={{ uri: player.foto }} style={{ width: 30, height: 30 }} /> : <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><MaterialIcons name="person" size={18} color={Palette.textMuted} /></View>}
-              </View>
-              <Text numberOfLines={1} style={{ flex: 1, color: Palette.text, fontFamily: Fonts.medium, fontSize: 12 }}>{player?.dorsal != null ? `#${player.dorsal} ` : ""}{player?.nombre ?? "Jugador"}</Text>
+              <RegistrationPlayerIdentity player={player} />
               {(() => {
                 const jugados = partidosDe(row.jugadorId)
                 if (jugados == null || jugados >= minimo) return null
@@ -120,18 +119,18 @@ export default function ParticipacionEditor(props: Props) {
         </View>
       ) : null}
       <AppBottomSheetModal visible={pickerSide !== null && props.expanded && !blocked && !readOnly} onClose={() => setPickerSide(null)} title="Registrar asistencia" snapPoints={["60%"]} scrollable={false} stackBehavior="push">
+        {pickerSide ? <RegistrationTeamHeader side={pickerSide} name={pickerSide === "LOCAL" ? props.localName : props.visitorName} /> : null}
         {/* BottomSheetFlatList, no FlatList: dentro de una hoja de @gorhom/bottom-sheet el gesto
             de scroll se lo queda la hoja y la lista no se desplaza. */}
         <BottomSheetFlatList
           style={{ flex: 1 }}
-          data={pickerPlayers.filter((player) => !isParticipant(props.participaciones, pickerSide!, player.id))}
+          data={pickerPlayers.filter((player) => !isParticipant(props.participaciones, pickerSide!, player.id)).sort(compareRegistrationPlayers)}
           keyExtractor={(item) => item.id}
           ListEmptyComponent={<Text style={{ color: Palette.textMuted, textAlign: "center", padding: Pad.lg }}>No hay más jugadores disponibles.</Text>}
           renderItem={({ item }) => (
             <TouchableOpacity disabled={blocked || readOnly} onPress={() => { if (pickerSide && !blocked && !readOnly) { toggle(pickerSide, item.id); setPickerSide(null) } }} style={{ flexDirection: "row", alignItems: "center", gap: Gap.md, padding: Pad.md, borderBottomWidth: 1, borderBottomColor: Palette.border, opacity: blocked || readOnly ? 0.4 : 1 }}>
-              <View style={{ width: 38, height: 38, borderRadius: Radius.full, overflow: "hidden", backgroundColor: Palette.surfaceLight }}>{item.foto ? <Image source={{ uri: item.foto }} style={{ width: 38, height: 38 }} /> : <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><MaterialIcons name="person" size={21} color={Palette.textMuted} /></View>}</View>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: Palette.text, fontFamily: Fonts.medium }}>{item.dorsal != null ? `#${item.dorsal} ` : ""}{item.nombre}</Text>
+                <RegistrationPlayerIdentity player={item} />
                 {props.suspendidos?.some((row) => row.jugadorId === item.id) ? <Text style={{ color: Palette.danger, fontFamily: Fonts.semiBold, fontSize: 11 }}>Suspendido: fue expulsado en el partido anterior</Text> : null}
                 {(() => { const jugados = partidosDe(item.id); if (jugados == null) return null; const alcanza = jugados >= minimo; return <Text style={{ color: alcanza ? Palette.textMuted : Palette.danger, fontFamily: Fonts.sans, fontSize: 11, marginTop: 2 }}>{alcanza ? `${jugados} partidos` : `Solo ${jugados} de ${minimo} partidos`}</Text> })()}
               </View>

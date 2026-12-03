@@ -21,6 +21,8 @@ Implementado: solo Gratis (1 liga, hasta 3 divisiones, con anuncios) y Plan 1 ($
 
 ## AdMob Android (2026-11-10)
 
+Publicidad pausada temporalmente para todos los roles y visitantes mediante `features/ads/config.ts` (`ADS_ENABLED = false`). No se cargan banners/intersticiales ni se abre privacidad publicitaria; la integración y las reglas de cobertura se conservan para reactivar con `true`. Esta pausa no concede planes ni modifica límites de billing.
+
 `features/ads/AdsProvider` resuelve plan por usuario y cobertura pública. `AdBanner.android` vive dentro del scroll de cada pantalla habilitada, como tarjeta inline adaptive de ancho medido y altura máxima 120 dp; no montar un banner global en el layout. Inicio/Mis equipos insertan uno tras la tercera tarjeta (o última si hay menos); detalles públicos de liga/equipo y detalle propio de equipo lo insertan entre secciones. Solo la pantalla enfocada monta el anuncio. Mis ligas y administración de liga/división no muestran banners; conservan intersticiales. Plan 1 elimina publicidad también en Inicio/equipos y administración completa. `features/ads/context` expone `opportunity` solo para acciones exitosas y cambios explícitos a Horarios/Posiciones; nunca disparar desde efectos de carga, mutaciones globales o captura arbitral. Presupuesto único: 2 minutos + 3 oportunidades; después 5 minutos y máximo 3 por sesión. Modales compartidos y tours bloquean presentación. SDK Android lazy, consentimiento antes de init, sin autolinking iOS. Unidades reales solo con production + `EXPO_PUBLIC_ADMOB_LIVE_ADS=true` + `!__DEV__`; preview siempre pruebas. El usuario genera APK/AAB. Guía: `../docs/ADMOB-ANDROID-SETUP.md`.
 
 Uses **npm** (see `package-lock.json`). Do not use pnpm/yarn. All scripts and commands must be run with `npm`.
@@ -836,6 +838,16 @@ de la preferencia termina antes de consultar permisos, para no hacer una lectura
 `UIBackgroundModes` ni `ACCESS_BACKGROUND_LOCATION`. Cualquier cambio del plugin exige build nativo.
 
 ## Data Fetching
+
+### Registro de plataforma para el panel privado
+
+`infrastructure/platform/PlatformBootstrap` envía `ANDROID|IOS` a `PUT /api/users/me/platform`
+solo con sesión resuelta, al abrir/volver a foreground. `platformReporter` deduplica y persiste
+confirmaciones por usuario/plataforma durante 24h; los fallos no se confirman y se reintentan en
+otra apertura/foreground (mínimo 1 minuto por instancia). Web no participa. Se cancela al cambiar
+de sesión; nunca bloquear navegación ni mostrar errores de esta telemetría. El servidor conserva
+primera/última detección y limita escrituras con su propio reloj. No inferir plataforma desde
+Google/Apple ni tratar estos conteos históricos como DAU/MAU. Documentación: `../landing/ADMIN-DASHBOARD.md`.
 
 **TanStack React Query** con patrón consistente:
 
