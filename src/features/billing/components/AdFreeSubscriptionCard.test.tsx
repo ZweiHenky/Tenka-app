@@ -8,7 +8,7 @@ import AdFreeSubscriptionCard from "./AdFreeSubscriptionCard"
 const mocks = vi.hoisted(() => ({
   subscription: {} as any,
   prices: {} as any,
-  purchase: vi.fn(), restore: vi.fn(), sync: vi.fn(), refetch: vi.fn(), info: vi.fn(), error: vi.fn(), openURL: vi.fn(),
+  purchase: vi.fn(), restore: vi.fn(), sync: vi.fn(), refetch: vi.fn(), priceRefetch: vi.fn(), share: vi.fn(), info: vi.fn(), error: vi.fn(), openURL: vi.fn(),
 }))
 vi.mock("react-native", () => ({
   View: ({ children }: any) => createElement("div", {}, children),
@@ -17,8 +17,10 @@ vi.mock("react-native", () => ({
   Pressable: ({ children, onPress, disabled, accessibilityState }: any) => createElement("button", {
     onClick: onPress, disabled, "aria-expanded": accessibilityState?.expanded,
   }, children),
-  Platform: { OS: "android" }, Linking: { openURL: mocks.openURL },
+  Platform: { OS: "android" }, Linking: { openURL: mocks.openURL }, Share: { share: mocks.share },
 }))
+vi.mock("expo-constants", () => ({ default: { expoConfig: { version: "1.0.4" } } }))
+vi.mock("@/infrastructure/config/env", () => ({ env: { APP_ENV: "preview" } }))
 vi.mock("@/constants/theme", () => ({ Fonts: {}, Gap: {}, Pad: {}, Radius: {}, usePalette: () => ({}) }))
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => mocks.prices }))
 vi.mock("../hooks/useAdFree", () => ({ useAdFree: () => mocks.subscription }))
@@ -38,7 +40,7 @@ describe("subscription screen actions", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.subscription = { data: freeState, busy: false, isPending: false, isError: false, purchase: mocks.purchase, restore: mocks.restore, sync: mocks.sync, refetch: mocks.refetch }
-    mocks.prices = { data: { price: "$499.00", currency: "MXN" }, isLoading: false, isError: false }
+    mocks.prices = { data: { price: "$499.00", currency: "MXN" }, isLoading: false, isError: false, refetch: mocks.priceRefetch }
   })
 
   it("waits for verified state before presenting a current plan or a purchase action", () => {
@@ -55,6 +57,17 @@ describe("subscription screen actions", () => {
     setup()
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }))
     await waitFor(() => expect(mocks.refetch).toHaveBeenCalledOnce())
+    expect(mocks.purchase).not.toHaveBeenCalled()
+  })
+
+  it("shares a price diagnostic and retries without opening a purchase", async () => {
+    mocks.prices = { ...mocks.prices, data: undefined, isError: true }
+    setup()
+    fireEvent.click(screen.getByRole("button", { name: "Ver diagnóstico del precio" }))
+    fireEvent.click(screen.getByRole("button", { name: "Compartir diagnóstico" }))
+    await waitFor(() => expect(mocks.share).toHaveBeenCalledWith({ message: expect.stringContaining("BACKEND_STATE") }))
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar precio" }))
+    await waitFor(() => expect(mocks.priceRefetch).toHaveBeenCalledOnce())
     expect(mocks.purchase).not.toHaveBeenCalled()
   })
 

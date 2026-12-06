@@ -1,9 +1,11 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from "react-native"
+import { ActivityIndicator, Linking, Platform, Pressable, Share, Text, View } from "react-native"
+import Constants from "expo-constants"
+import { env } from "@/infrastructure/config/env"
 import { Fonts, Gap, Pad, Radius, usePalette } from "@/constants/theme"
 import { revenueCatClient } from "@/infrastructure/billing/revenueCatNative"
-import { resolveBillingPackage } from "@/infrastructure/billing/revenueCatPackage"
+import { loadDiagnosedPrice, PriceDiagnosticError } from "@/infrastructure/billing/priceDiagnostic"
 import { useAdFree } from "../hooks/useAdFree"
 import { useAdCoverage } from "../hooks/useAdCoverage"
 import { useToast } from "@/shared/components/Toast"
@@ -15,21 +17,27 @@ export default function AdFreeSubscriptionCard({ userId, organizer }: { userId?:
   const subscription = useAdFree(userId, organizer)
   const state = subscription.data
   const [helpOpen, setHelpOpen] = useState(false)
+  const [diagnosticOpen, setDiagnosticOpen] = useState(false)
   const [operationLabel, setOperationLabel] = useState<string | null>(null)
   const store = Platform.OS === "ios" ? "APPLE" : Platform.OS === "android" ? "GOOGLE" : null
   const selection = store ? state?.catalog?.products[store] : undefined
   const prices = useQuery({
     queryKey: ["billing", "ad-free-price", userId, state?.billingAccountId, state?.catalog?.version, store],
     enabled: organizer && !!state?.enabled && !!state.billingAccountId && !!selection,
-    queryFn: async () => {
-      const attached = await revenueCatClient.attach(state!.billingAccountId!)
-      if (attached.status !== "READY") throw new Error("Tienda no disponible")
-      const selected = resolveBillingPackage(await revenueCatClient.getOfferings(state!.billingAccountId!), selection!)
-      return { price: selected.product.priceString, currency: selected.product.currencyCode }
-    },
+    queryFn: () => loadDiagnosedPrice({
+      selection: selection!,
+      context: `Plataforma: ${Platform.OS}; ambiente: ${env.APP_ENV}; versión: ${Constants.expoConfig?.version ?? "desconocida"}; build iOS: ${Constants.platform?.ios?.buildNumber ?? "desconocida"}`,
+      attach: () => revenueCatClient.attach(state!.billingAccountId!),
+      getOfferings: () => revenueCatClient.getOfferings(state!.billingAccountId!),
+      getProducts: () => revenueCatClient.getDiagnosticProducts(state!.billingAccountId!, selection!.productIdentifier),
+      getStorefront: () => revenueCatClient.getDiagnosticStorefront(state!.billingAccountId!),
+    }),
     staleTime: 5 * 60_000,
   })
   const active = useAdCoverage({ adsSuppressed: state?.management?.code === "PLAN_1", validUntil: state?.management?.paidUntil ?? null })
+  const priceUnavailable = prices.isError || !selection || !state?.enabled || !state?.billingAccountId
+  const diagnostic = prices.error instanceof PriceDiagnosticError ? prices.error.report
+    : `Diagnóstico de precio v1\nEtapa: BACKEND_STATE\nPlataforma: ${Platform.OS}; ambiente: ${env.APP_ENV}\nBilling habilitado: ${!!state?.enabled}\nIdentidad disponible: ${!!state?.billingAccountId}\nProducto configurado: ${!!selection}\nConsulta con error: ${!!prices.isError}`
   const canPurchase = state?.catalog?.planCode === "PLAN_1" && !!state.enabled && !!state.purchasesEnabled && !!prices.data && !prices.isError && !!store && !state.activeAttempt && !active && !state.verificationBlocked && !subscription.isError
   const canRestore = !!state?.enabled && !!store && !state.activeAttempt
   const perform = async (action: () => Promise<unknown>, label: string, reportStatus: boolean) => {
@@ -121,7 +129,17 @@ export default function AdFreeSubscriptionCard({ userId, organizer }: { userId?:
               <Text style={body}>Estamos preparando la suscripción en la tienda. Puedes seguir usando el plan gratuito.</Text>
             </View> : <>
               {prices.isLoading && <Text style={body}>Consultando precio en la tienda…</Text>}
-              {(prices.isError || !selection || !state.enabled || !state.billingAccountId) && <Text selectable style={body}>No pudimos obtener el precio. Desliza hacia abajo para volver a consultar la tienda.</Text>}
+              {priceUnavailable && <>
+                <Text selectable style={body}>No pudimos obtener el precio. Puedes reintentar o compartir el diagnóstico.</Text>
+                {button("Reintentar precio", async () => { await subscription.refetch(); await prices.refetch() }, prices.isFetching, false, "Consultando precio…", false)}
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: diagnosticOpen }} onPress={() => setDiagnosticOpen(!diagnosticOpen)} style={{ minHeight: 48, justifyContent: "center" }}>
+                  <Text style={{ ...body, color: Palette.cyan }}>{diagnosticOpen ? "Ocultar diagnóstico" : "Ver diagnóstico del precio"}</Text>
+                </Pressable>
+                {diagnosticOpen && <>
+                  <Text selectable style={{ ...body, fontSize: 12 }}>{diagnostic}</Text>
+                  {button("Compartir diagnóstico", () => Share.share({ message: diagnostic }), false, false, "Abriendo opciones para compartir…", false)}
+                </>}
+              </>}
               {button("Suscribirme a Plan 1", subscription.purchase, !canPurchase, true, "Abriendo tienda…")}
               <Text style={{ ...body, fontSize: 12, lineHeight: 19 }}>Suscripción mensual con renovación automática. Confirma el precio y el pago en tu tienda. Puedes cancelar la renovación desde allí.</Text>
             </>}

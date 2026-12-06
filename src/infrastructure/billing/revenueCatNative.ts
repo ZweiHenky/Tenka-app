@@ -45,6 +45,18 @@ export const revenueCatClient = {
   detach: runtime.detach,
   getAttachedAppUserId: runtime.getAttachedAppUserId,
   getOfferings: runtime.getOfferings,
+  async getDiagnosticProducts(appUserId: string, productIdentifier: string) {
+    if (runtime.getAttachedAppUserId() !== appUserId) throw new RevenueCatRuntimeError("DETACHED", "Identidad no disponible")
+    const products = await Purchases.getProducts([productIdentifier])
+    if (runtime.getAttachedAppUserId() !== appUserId) throw new RevenueCatRuntimeError("IDENTITY_CHANGED", "Identidad modificada")
+    return products
+  },
+  async getDiagnosticStorefront(appUserId: string) {
+    if (runtime.getAttachedAppUserId() !== appUserId) throw new RevenueCatRuntimeError("DETACHED", "Identidad no disponible")
+    const storefront = await Purchases.getStorefront()
+    if (runtime.getAttachedAppUserId() !== appUserId) throw new RevenueCatRuntimeError("IDENTITY_CHANGED", "Identidad modificada")
+    return storefront
+  },
   subscribeToCustomerInfo: runtime.subscribeToCustomerInfo,
 }
 
