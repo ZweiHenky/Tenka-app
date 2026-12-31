@@ -230,6 +230,7 @@ export default function DivisionDetailScreen() {
   )
 
   const { handleGenerateJornada, isGeneratingJornada } = useJornadaGeneration({
+    timeZone: league?.timeZone,
     divisionId: divisionId!,
     leagueId: ligaId!,
     ligaCompletada,
@@ -658,6 +659,7 @@ export default function DivisionDetailScreen() {
             {activeTab === "programacion" ? (
               <View ref={scheduleSectionRef} collapsable={false}>
                 <DivisionScheduleManager
+                  timeZone={league?.timeZone}
                   divisionId={divisionId!}
                   faseLiga={capabilities.faseLiga}
                   embedded

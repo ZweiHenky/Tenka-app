@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest"
 import { parseNotificationHref } from "./notificationRoute"
 
 describe("parseNotificationHref", () => {
+  it("abre únicamente la jornada válida de un aviso de horario", () => {
+    const url = "/(drawer)/(public)/liga/liga?divisionId=div&tab=horario"
+    expect(parseNotificationHref(url, "week-2")).toEqual({
+      pathname: "/(public)/liga/[id]", params: { id: "liga", divisionId: "div", tab: "horario", jornadaId: "week-2" },
+    })
+    expect(parseNotificationHref(url, "../otra")).toEqual(parseNotificationHref(url))
+    const playoffs = url.replace("horario", "eliminatoria")
+    expect(parseNotificationHref(playoffs, "week-2")).toEqual(parseNotificationHref(playoffs))
+  })
+
   it("maps the backend public league URL and its supported query params", () => {
     expect(parseNotificationHref("/(drawer)/(public)/liga/liga-1?divisionId=division-2&tab=horario")).toEqual({
       pathname: "/(public)/liga/[id]",

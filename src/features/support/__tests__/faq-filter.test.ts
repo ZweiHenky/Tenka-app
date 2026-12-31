@@ -27,7 +27,7 @@ describe("filterFaqs", () => {
   it("encuentra por respuesta y palabras clave", () => {
     expect(filterFaqs(FAQS, "whatsapp", "todas").length).toBe(0);
     expect(
-      filterFaqs(FAQS, "arbitro", "todas").some((faq) => faq.id === "arbitro"),
+      filterFaqs(FAQS, "arbitro", "todas").some((faq) => faq.id === "resultados"),
     ).toBe(true);
   });
 

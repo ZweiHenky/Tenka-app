@@ -73,8 +73,10 @@ export function tourConfig({
     prevButtonText: "Atrás",
     skipButtonText: "Saltar",
     doneButtonText: "Entendido",
+    // Always leave an escape even if a native target cannot be measured on this device.
+    defaultBackdropBehavior: "dismiss",
     onTourEnd: () => {
-      AsyncStorage.setItem(tourStorageKey(tourId), "completed")
+      void AsyncStorage.setItem(tourStorageKey(tourId), "completed").catch(() => {})
       onTourEnd?.()
     },
     tooltipStyles: {

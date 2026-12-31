@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react"
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from "react-native"
+import { AppState, View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
 import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import { divisionApi } from "@/features/division/api/divisions"
@@ -11,7 +11,7 @@ import ErrorState from "@/shared/components/ErrorState"
 import PullToRefresh from "@/shared/components/PullToRefresh"
 import AppBottomSheetModal from "@/shared/components/AppBottomSheetModal"
 import ConfirmationModal from "@/shared/components/ConfirmationModal"
-import { useDivisionScheduleStore, canDeleteSlot, computeRefDateFromJornada, ensureUniqueSlotIds, getActiveSlots, isSlotManual, localDateFromString, reconcilePlayoffSlots, slotOccupancyKey, SLOT_DISTRIBUTION_VERSION, weekMondayFor, type CourtScheduleConfig, type TimeSlotConfig } from "@/stores/divisionSchedule"
+import { useDivisionScheduleStore, buildSlotCandidates, canDeleteSlot, scheduleReferenceDate, ensureUniqueSlotIds, getActiveSlots, isSlotManual, localDateFromString, reconcilePlayoffSlots, slotOccupancyKey, SLOT_DISTRIBUTION_VERSION, weekMondayFor, type CourtScheduleConfig, type TimeSlotConfig } from "@/stores/divisionSchedule"
 import { parseDiasPartido } from "@/shared/utils/parse-dias-partido"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { jornadaApi } from "@/features/jornada/api/jornadas"
@@ -28,6 +28,9 @@ import { resolveCourtSchedules, scheduleForCourt, unionOfPlayDays } from "@/feat
 import { bracketCandidates, inheritedPlayoffCandidates, isSchedulablePlayoffMatch } from "@/features/division/utils/playoff-slot-inheritance"
 import { addSlotFailureMessage, summarizeCourtConflicts } from "@/features/division/utils/court-conflicts"
 import { visibleWeekDates } from "@/features/division/utils/week-dates"
+import { firstPlayableWeek, leagueDay, placeDraftWeek, selectedWeek, shiftDate, weekBounds, weekRange } from "@/features/division/utils/schedule-week"
+import type { CourtAvailability } from "@/features/court-availability/api/courtAvailability"
+import { onLeagueClock } from "@/features/court-availability/league-clock"
 
 const DIA_NOMBRES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
 const DIA_NOMBRES_FULL = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
@@ -66,6 +69,7 @@ function getSlotInterval(slot: TimeSlotConfig): { start: number; end: number } |
 }
 
 interface Props {
+  timeZone?: string
   divisionId: string
   /**
    * Con `false` la división es de puro cuadro: no hay slots regulares derivados de los equipos,
@@ -80,7 +84,7 @@ interface Props {
   scrollOffsetRef?: { current: number }
 }
 
-export default function DivisionScheduleManager({ divisionId, faseLiga = true, embedded, isFocused = true, isGeneratingJornada, onGenerateJornada, scrollRef, scrollOffsetRef }: Props) {
+export default function DivisionScheduleManager({ divisionId, timeZone, faseLiga = true, embedded, isFocused = true, isGeneratingJornada, onGenerateJornada, scrollRef, scrollOffsetRef }: Props) {
   const Palette = usePalette()
   const toast = useToast()
   const qc = useQueryClient()
@@ -111,6 +115,8 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
   const clearEliminatoriaSlots = useDivisionScheduleStore((s) => s.clearEliminatoriaSlots)
   const habilitados = useDivisionScheduleStore((s) => (divisionId ? s.habilitados[divisionId] : undefined))
   const advanceSchedule = useDivisionScheduleStore((s) => s.advanceSchedule)
+  const selectWeek = useDivisionScheduleStore((s) => s.selectWeek)
+  const applyWeek = useDivisionScheduleStore((s) => s.applyWeek)
 
   const ligaId = division?.ligaId
 
@@ -129,13 +135,13 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
   const [pendingDeleteSlotId, setPendingDeleteSlotId] = useState<string | null>(null)
   const [focusedSlotId, setFocusedSlotId] = useState<string | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
-  const autoOpenedRef = useRef(false)
+  const autoOpenedRef = useRef<string | null>(null)
   const slotCardRefs = useRef<Record<string, any>>({})
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const disarmDelete = useCallback(() => setPendingDeleteSlotId(null), [])
 
-  const { data: rondas = [], isSuccess: rondasLoaded } = useRondasPlayoff(divisionId!, isFocused)
+  const { data: rondas = [], isSuccess: rondasLoaded, error: roundsError, refetch: retryRounds } = useRondasPlayoff(divisionId!, isFocused)
   const playoffMode = rondas.length > 0
 
   useEffect(() => {
@@ -161,12 +167,7 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
   // accepts a day is decided per placement anyway.
   const validDays = useMemo(() => unionOfPlayDays(division), [division])
 
-  const weekDates = useMemo(
-    () => visibleWeekDates(schedule?.refDate, validDays, slots),
-    [schedule?.refDate, validDays, slots],
-  )
-
-  const { data: lastJornada, isSuccess: lastJornadaLoaded } = useQuery({
+  const { data: lastJornada, isSuccess: lastJornadaLoaded, error: historyError, refetch: retryHistory } = useQuery({
     queryKey: ["last-jornada", divisionId],
     queryFn: async () => {
       const result = await jornadaApi.listByDivisionPaginated(divisionId!, 1, 1)
@@ -175,9 +176,52 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
     enabled: isFocused && !!divisionId,
   })
 
+  const weekly = faseLiga && !playoffMode && rondasLoaded
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    if (!isFocused) return
+    const refreshDay = () => setNow(new Date())
+    const subscription = AppState.addEventListener("change", (state) => { if (state === "active") refreshDay() })
+    const timer = setInterval(refreshDay, 60_000)
+    refreshDay()
+    return () => { subscription.remove(); clearInterval(timer) }
+  }, [isFocused])
+  const today = timeZone ? leagueDay(now.toISOString(), timeZone) : formatDateObj(now)
+  const initial = !lastJornada ? division?.fechaInicio?.split("T")[0] : undefined
+  const lastStart = lastJornada?.fechaInicio ?? lastJornada?.partidos?.map((p) => p.fecha).filter((d): d is string => !!d).sort()[0]
+  const { monday, minimum } = weekBounds(today, lastStart && leagueDay(lastStart, timeZone), initial)
+  const context = lastJornada?.id ?? `first:${initial ?? ""}`
+  const required = Math.floor((habilitados?.length ?? 0) / 2) + slots.filter((s) => s.tipo === "amistoso" || s.tipo === "complemento").length
+  const freeCandidates = useCallback((week: string, data: CourtAvailability) => {
+    if (!division?.duracionPartido) return []
+    const configs = new Map<string, CourtScheduleConfig>()
+    if (data.mode === "MULTIPLE") {
+      for (const [id, config] of resolveCourtSchedules(division, data.canchas)) {
+        if (id) configs.set(id, config)
+      }
+    }
+    return buildSlotCandidates(configs, division.diasPartido ?? "", division.horarioPartido ?? "",
+      division.duracionPartido, division.descanso ?? 0, localDateFromString(week), [], minimum)
+      .filter((candidate) => !isCourtOccupiedForSlot({ ...candidate, id: "" }, candidate.canchaId, data, []))
+  }, [division, minimum])
+  // Only a partial week needs a capacity check before choosing the default week.
+  const partial = weekly && minimum > monday
+  const firstRange = weekRange(monday)
+  const partialQuery = useCourtAvailability(ligaId, firstRange.inicio, firstRange.fin, isFocused && lastJornadaLoaded && partial)
+  const remaining = useMemo(() => partial && partialQuery.data ? freeCandidates(monday, onLeagueClock(partialQuery.data, timeZone)).length : 0,
+    [partial, partialQuery.data, freeCandidates, monday, timeZone])
+  const firstWeek = firstPlayableWeek({ monday, minimum }, remaining, required)
+  const week = selectedWeek(firstWeek, context, schedule?.weekChoice)
+  const weekDates = useMemo(
+    () => weekly
+      ? visibleWeekDates(week, validDays, slots.filter((s) => s.fecha >= week && s.fecha <= shiftDate(week, 6))).filter((d) => d >= minimum)
+      : visibleWeekDates(schedule?.refDate, validDays, slots),
+    [weekly, week, minimum, schedule?.refDate, validDays, slots],
+  )
   const availabilityRange = useMemo(() => {
+    if (weekly) return weekRange(week)
     const dates = slots.map((slot) => slot.fecha).filter(Boolean).sort()
-    let first = dates[0] ?? weekDates[0] ?? schedule?.refDate ?? (lastJornada?.fechaInicio ? computeRefDateFromJornada(lastJornada.fechaInicio) : undefined)
+    let first = dates[0] ?? weekDates[0] ?? schedule?.refDate ?? scheduleReferenceDate(lastJornada?.fechaInicio, division?.fechaInicio, division?.diasPartido ?? '')
     if (!first) {
       const next = new Date()
       next.setHours(0, 0, 0, 0)
@@ -195,9 +239,11 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
       inicio: new Date(`${first}T00:00:00`).toISOString(),
       fin: new Date(`${last}T23:59:59.999`).toISOString(),
     }
-  }, [lastJornada?.fechaInicio, schedule?.refDate, slots, weekDates])
-  const availabilityQuery = useCourtAvailability(ligaId, availabilityRange?.inicio, availabilityRange?.fin, isFocused)
-  const availability = availabilityQuery.data
+  }, [weekly, week, lastJornada?.fechaInicio, division?.fechaInicio, division?.diasPartido, schedule?.refDate, slots, weekDates])
+  const selectedQuery = useCourtAvailability(ligaId, availabilityRange.inicio, availabilityRange.fin, isFocused && (!partial || !!partialQuery.data))
+  const availabilityQuery = partial && !partialQuery.data ? partialQuery : selectedQuery
+  const availability = useMemo(() => weekly && availabilityQuery.data
+    ? onLeagueClock(availabilityQuery.data, timeZone) : availabilityQuery.data, [weekly, availabilityQuery.data, timeZone])
   const canchas = useMemo(() => availability?.canchas ?? [], [availability?.canchas])
   const courtIds = useMemo(() => canchas.map((court) => court.id), [canchas])
 
@@ -337,7 +383,8 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
     if (!teamDataChanged && nuevos.length === 0 && slotsToKeep.length === slots.length && !needsNormalization && !needsSlotCountNormalization) return
 
     const validDays = parseDiasPartido(division?.diasPartido ?? "sab")
-    const refDate = schedule?.refDate ?? slots[0]?.fecha ?? (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` })()
+    const initialDate = !lastJornada ? division?.fechaInicio?.split('T')[0] : undefined
+    const refDate = schedule?.refDate ?? slots[0]?.fecha ?? scheduleReferenceDate(lastJornada?.fechaInicio, initialDate, division?.diasPartido ?? '', courtSchedules) ?? (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` })()
 
     // Grilla por cancha: cada candidato trae la cancha que lo ofrece, con sus días y su rango.
     const defaultCandidates = bracketCandidates(
@@ -359,6 +406,7 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
     })
     const seenCandidates = new Set<string>()
     const candidates = [...inheritedCandidates, ...defaultCandidates].filter((candidate) => {
+      if (initialDate && candidate.fecha < initialDate) return false
       const key = slotOccupancyKey(candidate)
       if (seenCandidates.has(key)) return false
       seenCandidates.add(key)
@@ -391,7 +439,7 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
         setDescansoEquipoId(divisionId!, undefined)
       }
     }
-  }, [partidosEliminatoria, courtSchedules, divisionId, division?.horarioPartido, division?.duracionPartido, division?.descanso, division?.diasPartido, habilitados, maxRegularSlots, playableCourtIds, rondas, slots, replaceSlots, schedule?.descansoEquipoId, schedule?.refDate, setDescansoEquipoId, playoffMode])
+  }, [partidosEliminatoria, courtSchedules, divisionId, division?.fechaInicio, lastJornada, division?.horarioPartido, division?.duracionPartido, division?.descanso, division?.diasPartido, habilitados, maxRegularSlots, playableCourtIds, rondas, slots, replaceSlots, schedule?.descansoEquipoId, schedule?.refDate, setDescansoEquipoId, playoffMode])
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true)
@@ -410,17 +458,18 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
 
   // Sync schedule if refDate is out of sync with last jornada
   useEffect(() => {
-    if (!lastJornadaLoaded) return
+    if (!lastJornadaLoaded || !rondasLoaded || weekly) return
+    const initialDate = !lastJornada ? division?.fechaInicio?.split('T')[0] : undefined
     const expectedMonday = weekMondayFor(
-      lastJornada?.fechaInicio ? computeRefDateFromJornada(lastJornada.fechaInicio) : undefined,
+      scheduleReferenceDate(lastJornada?.fechaInicio, initialDate, division?.diasPartido ?? '', courtSchedules),
       division?.diasPartido ?? '',
       courtSchedules,
     )
-    if (schedule?.refDate && localDateFromString(schedule.refDate).getTime() !== expectedMonday.getTime()) {
-      advanceSchedule(divisionId!, lastJornada?.fechaInicio, { faseLiga })
+    if (schedule?.refDate && (localDateFromString(schedule.refDate).getTime() !== expectedMonday.getTime() || schedule.initialDateSnapshot !== initialDate)) {
+      advanceSchedule(divisionId!, lastJornada?.fechaInicio, { faseLiga, initialDate })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastJornadaLoaded, lastJornada?.fechaInicio, schedule?.refDate, division?.diasPartido, courtSchedules, faseLiga])
+  }, [weekly, rondasLoaded, lastJornadaLoaded, lastJornada, schedule?.refDate, schedule?.initialDateSnapshot, division?.fechaInicio, division?.diasPartido, courtSchedules, faseLiga])
 
   const equiposHabilitados = useMemo(() => {
     const habSet = new Set(habilitados ?? [])
@@ -501,12 +550,37 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
 
   const scheduleConfigurationChanged = !!schedule && !!division && (
     schedule.slotDistributionVersion !== SLOT_DISTRIBUTION_VERSION
-    || schedule.horarioSnapshot !== division.horarioPartido
-    || schedule.diasSnapshot !== division.diasPartido
+    || schedule.horarioSnapshot !== (division.horarioPartido ?? undefined)
+    || schedule.diasSnapshot !== (division.diasPartido ?? undefined)
     || schedule.duracionSnapshot !== division.duracionPartido
     || schedule.descansoSnapshot !== (division.descanso ?? 0)
     || schedule.courtSchedulesSnapshot !== courtSchedulesSnapshot
   )
+  const weeklyCandidates = useMemo(() => weekly && availability ? freeCandidates(week, availability) : [],
+    [weekly, availability, freeCandidates, week])
+  const needsWeekUpdate = weekly && (scheduleConfigurationChanged || schedule?.refDate !== week
+    || schedule?.minimumDate !== minimum || activeSlots.length < required
+    || activeSlots.some((s) => s.fecha < minimum || s.fecha < week || s.fecha > shiftDate(week, 6)))
+  const weekFull = needsWeekUpdate && !!availability && weeklyCandidates.length < required
+  useEffect(() => {
+    if (!needsWeekUpdate || !isFocused || !lastJornadaLoaded || !division?.duracionPartido || !availability
+      || !habilitados || habilitados.length < 2 || isGeneratingJornada || weekFull || courtSetupError
+      || schedule?.playoffMode || slots.some((s) => s.tipo === "eliminatoria")) return
+    const moved = placeDraftWeek(activeSlots, week, weeklyCandidates, maxRegularSlots)
+    if (!moved) return
+    // Trim inactive regular slots on a week change so an older date cannot outrank a moved fixture.
+    const hidden = slots.filter((s) => !activeSlots.includes(s) && s.fecha >= minimum && s.fecha >= week && s.fecha <= shiftDate(week, 6))
+    applyWeek({
+      ...schedule, divisionId, refDate: week, minimumDate: minimum, initialDateSnapshot: initial,
+      weekChoice: week > firstWeek ? { monday: week, context } : undefined,
+      slots: ensureUniqueSlotIds([...moved, ...hidden]), playoffMode: false,
+      horarioSnapshot: division.horarioPartido ?? undefined, diasSnapshot: division.diasPartido ?? undefined,
+      duracionSnapshot: division.duracionPartido, descansoSnapshot: division.descanso ?? 0,
+      courtSchedulesSnapshot, slotDistributionVersion: SLOT_DISTRIBUTION_VERSION,
+    })
+  }, [needsWeekUpdate, isFocused, lastJornadaLoaded, division, availability, habilitados, isGeneratingJornada,
+    weekFull, courtSetupError, slots, activeSlots, week, weeklyCandidates, maxRegularSlots, applyWeek, schedule,
+    divisionId, minimum, initial, firstWeek, context, courtSchedulesSnapshot])
   const courtPlan = useMemo(
     () => availability ? planFromAvailability(activeSlots, availability, playableCourtIds) : null,
     [activeSlots, availability, playableCourtIds],
@@ -521,11 +595,11 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
   )
 
   useEffect(() => {
-    if (!multipleCourts || !courtPlan) return
+    if (!multipleCourts || !courtPlan || needsWeekUpdate) return
     const nextSlots = applyAutomaticCourtAssignments(slots, courtPlan.slots, playableCourtIds)
     if (!nextSlots.some((slot, index) => slot.canchaId !== slots[index]?.canchaId)) return
     replaceSlots(divisionId, nextSlots)
-  }, [courtPlan, divisionId, multipleCourts, playableCourtIds, replaceSlots, slots])
+  }, [courtPlan, divisionId, multipleCourts, playableCourtIds, replaceSlots, slots, needsWeekUpdate])
 
   const handleGenerateSlots = useCallback(() => {
     if (!division?.horarioPartido || !division?.duracionPartido || !division?.diasPartido) {
@@ -546,9 +620,13 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
     }
     const eliminatoriaCount = slots.filter((slot) => slot.tipo === "eliminatoria").length
     const regularSlotsNeeded = Math.max(0, maxRegularSlots - eliminatoriaCount)
+    const initialDate = !lastJornada ? division.fechaInicio?.split('T')[0] : undefined
+    const refDate = scheduleReferenceDate(lastJornada?.fechaInicio, initialDate, division.diasPartido, courtSchedules)
     // Capacity is the sum over courts of (horarios de esa cancha × sus días), so a division
     // with per-court schedules can hold more matches than días × horarios.
-    const weeklyCapacity = courtSchedules.size > 0
+    const weeklyCapacity = initialDate
+      ? buildSlotCandidates(courtSchedules, division.diasPartido, division.horarioPartido, division.duracionPartido, division.descanso ?? 0, weekMondayFor(refDate, division.diasPartido, courtSchedules), multipleCourts ? canchas.map((court) => court.id) : [], initialDate).length
+      : courtSchedules.size > 0
       ? [...courtSchedules.values()].reduce((total, courtSchedule) => total
           + generateTimeSlots(courtSchedule.horarioPartido, division.duracionPartido!, division.descanso ?? 0).length
             * parseDiasPartido(courtSchedule.diasPartido).length, 0)
@@ -559,30 +637,30 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
       return
     }
     setGenerating(true)
-    const refDate = lastJornada?.fechaInicio ? computeRefDateFromJornada(lastJornada.fechaInicio) : undefined
     requestAnimationFrame(() => {
-      initSchedule(divisionId, division.diasPartido!, division.horarioPartido!, division.duracionPartido!, division.descanso ?? 0, refDate, regularSlotsNeeded, habilitados, multipleCourts ? canchas.map((court) => court.id) : [], { courtSchedules })
+      initSchedule(divisionId, division.diasPartido!, division.horarioPartido!, division.duracionPartido!, division.descanso ?? 0, refDate, regularSlotsNeeded, habilitados, multipleCourts ? canchas.map((court) => court.id) : [], { courtSchedules, initialDate })
       setTimeout(() => setGenerating(false), 250)
     })
   }, [availability, availabilityQuery.error, availabilityQuery.isLoading, canchas, courtSchedules, courtSetupError, division, divisionId, habilitados, initSchedule, lastJornada, maxRegularSlots, multipleCourts, slots, toast])
 
   useEffect(() => {
-    if (!faseLiga) return
+    if (!faseLiga || !rondasLoaded || weekly) return
     if (!division?.horarioPartido || !division.duracionPartido || !division.diasPartido || !habilitados || habilitados.length < 2 || lastJornada === undefined || availabilityQuery.isLoading) return
     const hasManualEdits = slots.some((slot) => ((slot.equipoLocalId || slot.equipoVisitanteId) && slot.tipo !== "eliminatoria") || slot.tipo === "amistoso" || slot.tipo === "complemento") || !!schedule?.descansoEquipoId
     if (hasManualEdits && !scheduleConfigurationChanged) return
     if (!scheduleConfigurationChanged && slots.length > 0 && activeSlots.length >= maxRegularSlots) return
     const frame = requestAnimationFrame(handleGenerateSlots)
     return () => cancelAnimationFrame(frame)
-  }, [activeSlots.length, availabilityQuery.isLoading, division?.diasPartido, division?.duracionPartido, division?.horarioPartido, faseLiga, habilitados, handleGenerateSlots, lastJornada, maxRegularSlots, schedule?.descansoEquipoId, scheduleConfigurationChanged, slots])
+  }, [weekly, rondasLoaded, activeSlots.length, availabilityQuery.isLoading, division?.diasPartido, division?.duracionPartido, division?.horarioPartido, faseLiga, habilitados, handleGenerateSlots, lastJornada, maxRegularSlots, schedule?.descansoEquipoId, scheduleConfigurationChanged, slots])
 
   useEffect(() => {
-    if (!autoOpenedRef.current && weekDates.length > 0) {
+    const key = weekly ? `${divisionId}:${week}:${minimum}` : divisionId
+    if (autoOpenedRef.current !== key && weekDates.length > 0 && !needsWeekUpdate) {
       const firstWithSlots = weekDates.find((fecha) => visibleSlots.some((slot) => slot.fecha === fecha))
       setExpandedDay(firstWithSlots ?? weekDates[0])
-      autoOpenedRef.current = true
+      autoOpenedRef.current = key
     }
-  }, [weekDates, visibleSlots])
+  }, [weekDates, visibleSlots, weekly, divisionId, week, minimum, needsWeekUpdate])
 
   function formatDateObj(date: Date): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
@@ -618,11 +696,12 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
   // Days the court picker may fall back to when the target court is full on the slot's own day.
   // Past days are excluded, same rule the day picker applies.
   const courtMoveDates = useMemo(() => {
+    if (weekly) return weekDates
     const tomorrow = new Date()
     tomorrow.setDate(tomorrow.getDate() + 1)
     tomorrow.setHours(0, 0, 0, 0)
     return weekDates.filter((fecha) => localDateFromString(fecha) >= tomorrow)
-  }, [weekDates])
+  }, [weekly, weekDates])
 
   // Regulares visibles: `getActiveSlots` recorta los fantasmas, así que el conteo contra
   // `maxRegularSlots` debe medir lo que la pantalla muestra.
@@ -786,9 +865,42 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
   if (divError || !division) {
     return <ErrorState message={(divError as Error).message} onRetry={() => refetchDiv()} />
   }
+  if (historyError || roundsError) {
+    return <ErrorState message="No se pudo consultar la programación de la división." onRetry={() => historyError ? retryHistory() : retryRounds()} />
+  }
 
+  const changeWeek = (delta: number) => {
+    const target = shiftDate(week, delta * 7)
+    if (target < firstWeek || isGeneratingJornada) return
+    selectWeek(divisionId, target === firstWeek ? undefined : { monday: target, context })
+    disarmDelete()
+  }
+  const weekLabel = (date: string) => localDateFromString(date).toLocaleDateString("es-MX", {
+    day: "numeric", month: "short", year: "numeric",
+  })
+  const waitingForWeek = weekly && (!lastJornadaLoaded || needsWeekUpdate || !availability)
   const content = (
     <View style={{ gap: Gap.md }}>
+      {weekly && lastJornadaLoaded && (!partial || partialQuery.data) ? (
+        <View style={{ flexDirection: "row", alignItems: "center", padding: Pad.sm, borderRadius: Radius.lg, backgroundColor: Palette.surfaceLight }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Semana anterior"
+            disabled={week <= firstWeek || isGeneratingJornada} onPress={() => changeWeek(-1)}
+            style={{ padding: Pad.md, opacity: week <= firstWeek || isGeneratingJornada ? 0.3 : 1 }}>
+            <MaterialIcons name="chevron-left" color={Palette.cyan} size={26} />
+          </TouchableOpacity>
+          <View accessibilityLiveRegion="polite" style={{ flex: 1, alignItems: "center", gap: Gap.micro }}>
+            <Text style={{ color: Palette.text, fontFamily: Fonts.semiBold, fontSize: 15 }}>Jornada {(lastJornada?.numero ?? 0) + 1}</Text>
+            <Text style={{ color: Palette.textSecondary, fontFamily: Fonts.medium, fontSize: 12, textAlign: "center" }}>
+              {weekLabel(week)} – {weekLabel(shiftDate(week, 6))}
+            </Text>
+          </View>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Semana siguiente"
+            disabled={isGeneratingJornada} onPress={() => changeWeek(1)}
+            style={{ padding: Pad.md, opacity: isGeneratingJornada ? 0.3 : 1 }}>
+            <MaterialIcons name="chevron-right" color={Palette.cyan} size={26} />
+          </TouchableOpacity>
+        </View>
+      ) : null}
       {availabilityQuery.isLoading ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm, padding: Pad.md, backgroundColor: Palette.surfaceLight, borderRadius: Radius.md }}>
           <ActivityIndicator size="small" color={Palette.cyan} />
@@ -810,7 +922,16 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
           </Text>
         </View>
       ) : null}
-      {conflictSummary ? (
+      {weekly && (!division.duracionPartido || !division.diasPartido || !division.horarioPartido) ? (
+        <Text style={{ color: Palette.textMuted, fontFamily: Fonts.medium, fontSize: 13 }}>
+          Configura los días, horarios y duración de los partidos para preparar la jornada.
+        </Text>
+      ) : weekFull ? (
+        <Text style={{ color: Palette.danger, fontFamily: Fonts.medium, fontSize: 13 }}>
+          Hay {weeklyCandidates.length} horarios libres para {required} partidos. Elige otra semana o amplía los horarios de la división.
+        </Text>
+      ) : null}
+      {conflictSummary && !waitingForWeek ? (
         <View style={{ padding: Pad.md, gap: Gap.micro, backgroundColor: Palette.danger10, borderRadius: Radius.md, borderLeftWidth: 4, borderLeftColor: Palette.danger }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm }}>
             <MaterialIcons name="error-outline" size={18} color={Palette.danger} />
@@ -831,7 +952,7 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
           <MaterialIcons name="group" size={48} color={Palette.textMuted} />
           <Text style={{ color: Palette.text, fontSize: 15, fontFamily: Fonts.semiBold, textAlign: "center" }}>Habilita al menos 2 equipos para continuar con la configuracion</Text>
         </View>
-      ) : slots.length === 0 && !generating ? (
+      ) : waitingForWeek ? null : slots.length === 0 && !generating ? (
         <View style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.lg, alignItems: "center", paddingVertical: Pad.xl, paddingHorizontal: Pad.base, gap: Gap.sm, borderWidth: 1, borderColor: Palette.border }}>
           <MaterialIcons name="schedule" size={48} color={Palette.textMuted} />
           <Text style={{ color: Palette.text, fontSize: 15, fontFamily: Fonts.semiBold, textAlign: "center" }}>{habilitados?.length ?? 0} equipos habilitados</Text>
@@ -1074,7 +1195,7 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
         </View>
       )}
 
-      {puedeGenerarJornada ? (
+      {puedeGenerarJornada && !waitingForWeek && rondasLoaded && lastJornadaLoaded ? (
         <View style={{ gap: Gap.sm, paddingTop: Gap.md, borderTopWidth: 1, borderTopColor: Palette.border }}>
           <TouchableOpacity
             activeOpacity={0.7}
@@ -1207,7 +1328,7 @@ export default function DivisionScheduleManager({ divisionId, faseLiga = true, e
             tomorrow.setHours(0, 0, 0, 0)
             const targetDate = localDateFromString(fecha)
             const isCurrent = dayPickerSlot?.fecha === fecha
-            const isPast = targetDate < tomorrow
+            const isPast = weekly ? fecha < minimum : targetDate < tomorrow
             const available = dayOptionsFor(fecha)
             // Only look at other courts once the slot's own court has no room left that day.
             const fallback = !isCurrent && !isPast && available.length === 0 ? dayPlacementFor(fecha) : null

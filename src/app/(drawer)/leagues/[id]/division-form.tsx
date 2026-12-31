@@ -1,10 +1,11 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react"
-import { View, Text, TextInput, TouchableOpacity, BackHandler, Switch, Keyboard } from "react-native"
+import { View, Text, TouchableOpacity, BackHandler, Switch, Keyboard } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller"
 import { useIsFocused, useLocalSearchParams, router, useNavigation } from "expo-router"
 import type { NavigationAction } from "expo-router/build/react-navigation"
-import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts, MaxContentWidth } from "@/constants/theme"
+import FormTextField from "@/shared/components/FormTextField"
 import { useToast } from "@/shared/components/Toast"
 import { useLeague } from "@/features/league/hooks/useLeagues"
 import { useLookups, type Lookups } from "@/features/league/hooks/useLookups"
@@ -12,6 +13,7 @@ import { useDivision, useCreateDivision, useUpdateDivision } from "@/features/di
 import type { Division, LigaCanchaRef } from "@/domain/interfaces/league"
 import { SelectField } from "@/shared/components/SelectField"
 import { TimeRangePicker } from "@/shared/components/TimeRangePicker"
+import { DatePicker } from "@/shared/components/DatePicker"
 import DivisionDaysPicker from "@/features/division/components/DivisionDaysPicker"
 import CustomHeader from "@/shared/components/CustomHeader"
 import LoadingScreen from "@/shared/components/LoadingScreen"
@@ -101,7 +103,7 @@ function DivisionFormContent({ id, divisionIdParam, isEdit, division, lookups, c
     if (savingRef.current || (isEdit && !dirty)) return
     setSubmitted(true)
     const validation = divisionFormErrors(form, canchas)
-    const field = firstFormError(validation, ["nombre", "maxEquipos", "categoriaId", "tipoId", "tipoCompetenciaId", "duracionPartido", "descanso", "diasPartido", "horarioPartido", "porCancha", ...canchas.map((court) => `cancha:${court.id}`), "premios"])
+    const field = firstFormError(validation, ["nombre", "maxEquipos", "categoriaId", "tipoId", "tipoCompetenciaId", "duracionPartido", "descanso", "fechaInicio", "diasPartido", "horarioPartido", "porCancha", ...canchas.map((court) => `cancha:${court.id}`), "premios"])
     if (field) {
       if (validation.premios) setAdvancedExpanded(true)
       if (field.startsWith("cancha:")) setExpandedCourts((prev) => ({ ...prev, [field.slice(7)]: true }))
@@ -178,39 +180,33 @@ function DivisionFormContent({ id, divisionIdParam, isEdit, division, lookups, c
         bottomOffset={footerHeight + Pad.md}
         contentContainerStyle={{ padding: Pad.base, paddingBottom: footerHeight + Pad.xl }}
       >
-        <View ref={attachContent} collapsable={false} style={{ gap: Gap.xl }}>
+        <View ref={attachContent} collapsable={false} style={{ gap: Gap.lg, width: "100%", maxWidth: MaxContentWidth, alignSelf: "center" }}>
         <Text style={{ color: Palette.textMuted, fontFamily: Fonts.sans, fontSize: 12 }}>* Campos obligatorios</Text>
-        <FormSection title="Datos de la división">
+        <FormSection title="Datos de la división" icon="account-tree" hint="Define la categoría y el formato de competencia.">
             <View {...bindField("nombre")}>
-              <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary, marginBottom: 4 }}>Nombre *</Text>
-              <TextInput
-                ref={bindInput("nombre")}
+              <FormTextField
+                label="Nombre *" icon="edit" error={errors.nombre} editable={!saving}
+                inputRef={bindInput("nombre")}
                 accessibilityLabel="Nombre de la división"
-                style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: errors.nombre ? Palette.danger : Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, fontSize: 15, color: Palette.text }}
-                placeholder="Ej: Primera Fuerza"
-                placeholderTextColor={Palette.textMuted}
+                placeholder="Ej. Primera Fuerza"
                 value={form.nombre}
                 onChangeText={(v) => setForm((p) => ({ ...p, nombre: v }))}
                 maxLength={30}
               />
-              <FormFieldError message={errors.nombre} />
             </View>
 
             <View {...bindField("maxEquipos")}>
-              <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary, marginBottom: 4 }}>Cupo máximo de equipos *</Text>
-              <TextInput
-                ref={bindInput("maxEquipos")}
+              <FormTextField
+                label="Cupo máximo de equipos *" icon="groups" error={errors.maxEquipos} editable={!saving}
+                hint="Límite de equipos que pueden inscribirse en esta división."
+                inputRef={bindInput("maxEquipos")}
                 accessibilityLabel="Cupo máximo de equipos"
-                style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: errors.maxEquipos ? Palette.danger : Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, fontSize: 15, color: Palette.text }}
-                placeholder="Ej: 16"
-                placeholderTextColor={Palette.textMuted}
+                placeholder="Ej. 16"
                 keyboardType="number-pad"
                 value={form.maxEquipos}
                 onChangeText={(v) => setForm((p) => ({ ...p, maxEquipos: v }))}
                 maxLength={3}
               />
-              <FormFieldError message={errors.maxEquipos} />
-              <Text style={{ color: Palette.textSecondary, fontFamily: Fonts.sans, fontSize: 12, marginTop: Pad.micro }}>Límite de equipos que pueden inscribirse en esta división.</Text>
             </View>
 
             <View {...bindField("categoriaId")}>
@@ -238,38 +234,29 @@ function DivisionFormContent({ id, divisionIdParam, isEdit, division, lookups, c
             />}
             </View>
         </FormSection>
-        <FormSection title="Reglas del partido">
+        <FormSection title="Reglas del partido" icon="sports-soccer">
             <View {...bindField("duracionPartido")}>
-              <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary, marginBottom: 4 }}>Duración del partido (min) *</Text>
-              <TextInput
-                ref={bindInput("duracionPartido")}
+              <FormTextField
+                label="Duración del partido (min) *" icon="timer" error={errors.duracionPartido} editable={!saving}
+                inputRef={bindInput("duracionPartido")}
                 accessibilityLabel="Duración del partido en minutos"
-                style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: errors.duracionPartido ? Palette.danger : Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, fontSize: 15, color: Palette.text }}
-                placeholder="Ej: 50"
-                placeholderTextColor={Palette.textMuted}
+                placeholder="Ej. 50"
                 keyboardType="number-pad"
                 value={form.duracionPartido}
                 onChangeText={(v) => setForm((p) => ({ ...p, duracionPartido: v }))}
               />
-              <FormFieldError message={errors.duracionPartido} />
             </View>
 
             <View {...bindField("descanso")}>
-              <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary, marginBottom: 4 }}>Tiempo libre entre partidos (min) *</Text>
-              <TextInput
-                ref={bindInput("descanso")}
+              <FormTextField
+                label="Tiempo libre entre partidos (min) *" icon="hourglass-empty" error={errors.descanso} editable={!saving} hint="0 = sin pausa."
+                inputRef={bindInput("descanso")}
                 accessibilityLabel="Tiempo libre entre partidos en minutos"
-                style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: errors.descanso ? Palette.danger : Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, fontSize: 15, color: Palette.text }}
-                placeholder="Ej: 10"
-                placeholderTextColor={Palette.textMuted}
+                placeholder="Ej. 10"
                 keyboardType="number-pad"
                 value={form.descanso}
                 onChangeText={(v) => setForm((p) => ({ ...p, descanso: v }))}
               />
-              <FormFieldError message={errors.descanso} />
-              <Text style={{ color: Palette.textMuted, fontFamily: Fonts.sans, fontSize: 12, marginTop: 4 }}>
-                0 = sin pausa.
-              </Text>
             </View>
             <View accessibilityRole="radiogroup" style={{ gap: Gap.sm }}>
               <Text style={{ color: Palette.textSecondary, fontFamily: Fonts.medium, fontSize: 13 }}>¿Cómo se resuelven los empates? *</Text>
@@ -297,11 +284,20 @@ function DivisionFormContent({ id, divisionIdParam, isEdit, division, lookups, c
             </View>
         </FormSection>
 
-        <FormSection title="Registro de partidos">
+        <FormSection title="Registro de partidos" icon="fact-check">
           <MatchRegistrationEditor value={registrationPreferences(form)} onChange={(settings) => setForm((previous) => ({ ...previous, ...settings }))} faseLiga={faseLiga} disabled={saving} />
         </FormSection>
         <View {...bindField("porCancha")}>
-        <FormSection title="Días y horarios" hint="Define cuándo se pueden programar los partidos.">
+        <FormSection title="Días y horarios" icon="event" hint="Define cuándo se pueden programar los partidos.">
+            <View {...bindField("fechaInicio")} style={{ gap: Gap.sm }}>
+              <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary }}>Fecha de inicio de la primera jornada · Opcional</Text>
+              <DatePicker value={form.fechaInicio} onChange={(fechaInicio) => setForm((previous) => ({ ...previous, fechaInicio }))} />
+              <FormFieldError message={errors.fechaInicio} />
+              <Text style={{ fontSize: 12, fontFamily: Fonts.sans, color: Palette.textSecondary }}>La primera jornada se prepara desde esta fecha, respetando los días y horarios de juego. Sin fecha, se usa la programación automática habitual. No mueve jornadas ya creadas.</Text>
+              {!!form.fechaInicio && <TouchableOpacity accessibilityRole="button" onPress={() => setForm((previous) => ({ ...previous, fechaInicio: "" }))} style={{ minHeight: 44, justifyContent: "center" }}>
+                <Text style={{ fontFamily: Fonts.medium, color: Palette.cyan }}>Quitar fecha de inicio</Text>
+              </TouchableOpacity>}
+            </View>
             {canchas.length > 1 ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}>
                 <View style={{ flex: 1 }}>
@@ -377,18 +373,16 @@ function DivisionFormContent({ id, divisionIdParam, isEdit, division, lookups, c
 
 
         <AdvancedFormOptions expanded={advancedExpanded} onExpandedChange={setAdvancedExpanded} description="Costo de arbitraje y premios" summary={advancedSummary}>
-          <View style={{ gap: Gap.sm }}>
-            <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary }}>Costo de arbitraje por partido ($) · Opcional</Text>
-            <TextInput
-              style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, fontSize: 15, color: Palette.text }}
-              placeholder="Ej: 1200"
-              placeholderTextColor={Palette.textMuted}
+          <FormSection title="Costo de arbitraje" icon="payments" hint="Opcional · Monto por partido.">
+            <FormTextField
+              label="Monto ($)" icon="attach-money" editable={!saving}
+              placeholder="Ej. 1200"
               keyboardType="number-pad"
               value={form.arbitraje}
               accessibilityLabel="Costo de arbitraje por partido"
               onChangeText={(v) => setForm((p) => ({ ...p, arbitraje: v }))}
             />
-          </View>
+          </FormSection>
           <View {...bindField("premios")}>
           <DivisionPrizesEditor value={form.premios} onChange={(premios) => setForm((prev) => ({ ...prev, premios }))} disabled={saving} showErrors={submitted} errorNavigation={{ field: bindField, bindInput }} />
           <FormFieldError message={errors.premios} />

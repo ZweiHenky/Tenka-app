@@ -64,6 +64,8 @@ describe("divisionWriteCommitted", () => {
 
   /** La fecha vuelve como instante ISO, por eso se compara por prefijo. */
   it("la fecha coincide por prefijo", () => {
+    expect(divisionWriteCommitted({ fechaInicio: null }, division({ fechaInicio: null }))).toBe(true)
+    expect(divisionWriteCommitted({ fechaInicio: null }, division({ fechaInicio: '2026-12-06T00:00:00.000Z' }))).toBe(false)
     expect(divisionWriteCommitted({ fechaInicio: "2026-09-05" }, division({ fechaInicio: "2026-09-05T06:00:00.000Z" }))).toBe(true)
     expect(divisionWriteCommitted({ fechaInicio: "2026-09-05" }, division({ fechaInicio: "2026-09-12T06:00:00.000Z" }))).toBe(false)
   })

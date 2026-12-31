@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { NotificationPermissionProvider, useNotificationPermission } from "./NotificationPermissionProvider"
+import { nativePresentation } from "@/shared/utils/native-presentation"
 
 const mocks = vi.hoisted(() => ({
   initialize: vi.fn(), getItem: vi.fn(), setItem: vi.fn(), granted: vi.fn(), canRequest: vi.fn(), optedIn: vi.fn(),
@@ -54,7 +55,12 @@ describe("notification permission onboarding", () => {
     mocks.request.mockResolvedValue(false)
     mocks.settings.mockResolvedValue(undefined)
   })
-  afterEach(() => { cleanup(); vi.useRealTimers() })
+  afterEach(async () => {
+    cleanup()
+    if (vi.isFakeTimers()) await vi.runOnlyPendingTimersAsync()
+    vi.useRealTimers()
+    await waitFor(() => expect(nativePresentation.getSnapshot()).toBeNull())
+  })
 
   it("shows once without requesting permission, then remembers dismissal across remounts", async () => {
     const first = setup()
@@ -86,6 +92,18 @@ describe("notification permission onboarding", () => {
     expect(mocks.modal?.visible).toBe(true)
   })
 
+  it("does not present its invitation over an in-flight ad consent controller", async () => {
+    const consent = nativePresentation.acquire("ad-consent")!
+    const hook = setup()
+    await waitFor(() => expect(hook.result.current.state).not.toBeNull())
+    vi.useFakeTimers()
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(mocks.modal?.visible).toBe(false)
+    act(() => consent.release())
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+    expect(mocks.modal?.visible).toBe(true)
+  })
+
   it("does not interrupt public deep links or authentication", async () => {
     mocks.pathname = "/liga/123"
     const hook = setup()
@@ -104,7 +122,7 @@ describe("notification permission onboarding", () => {
     vi.useFakeTimers()
     await act(async () => {
       const pending = hook.result.current.activate()
-      await vi.advanceTimersByTimeAsync(350)
+      await vi.advanceTimersByTimeAsync(700)
       await pending
     })
     expect(mocks.settings).toHaveBeenCalledOnce()
@@ -138,7 +156,7 @@ describe("notification permission onboarding", () => {
     await act(async () => {
       const pending = hook.result.current.activate()
       const duplicate = hook.result.current.activate()
-      await vi.advanceTimersByTimeAsync(350)
+      await vi.advanceTimersByTimeAsync(700)
       await Promise.all([pending, duplicate])
     })
     expect(mocks.request).toHaveBeenCalledExactlyOnceWith(false)

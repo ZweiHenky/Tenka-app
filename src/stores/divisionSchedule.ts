@@ -1,4 +1,5 @@
 import { create } from "zustand"
+import { isValidDateStr } from '@/shared/utils/civil-date'
 import { persist, createJSONStorage } from "zustand/middleware"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { parseDiasPartido } from "@/shared/utils/parse-dias-partido"
@@ -41,6 +42,7 @@ export interface AddSlotResult {
  * y hora, y la app después rechaza ese solape.
  */
 export interface WeeklySyncOptions {
+  initialDate?: string
   /** Por omisión `true`: un llamador que no la pase conserva el comportamiento de siempre. */
   faseLiga?: boolean
 }
@@ -54,6 +56,9 @@ export interface PlantillaSlot {
 }
 
 export interface DivisionSchedule {
+  weekChoice?: { monday: string; context: string }
+  minimumDate?: string
+  initialDateSnapshot?: string
   divisionId: string
   slots: TimeSlotConfig[]
   plantilla?: PlantillaSlot[]
@@ -69,10 +74,12 @@ export interface DivisionSchedule {
 }
 
 interface DivisionScheduleState {
+  selectWeek: (divisionId: string, choice: DivisionSchedule["weekChoice"]) => void
+  applyWeek: (draft: DivisionSchedule) => void
   schedules: Record<string, DivisionSchedule>
   habilitados: Record<string, string[]>
   programacionGuardada: Record<string, boolean>
-  initSchedule: (divisionId: string, diasPartido: string, horarioPartido: string, duracionPartido: number, descanso: number, refDate?: string, maxSlots?: number, habilitados?: string[], courtIds?: string[], options?: { courtSchedules?: Map<string, CourtScheduleConfig> }) => void
+  initSchedule: (divisionId: string, diasPartido: string, horarioPartido: string, duracionPartido: number, descanso: number, refDate?: string, maxSlots?: number, habilitados?: string[], courtIds?: string[], options?: { courtSchedules?: Map<string, CourtScheduleConfig>; initialDate?: string }) => void
   getSchedule: (divisionId: string) => DivisionSchedule | undefined
   setSlotTeams: (divisionId: string, slotId: string, localId?: string, visitanteId?: string) => void
   setSlotTipo: (divisionId: string, slotId: string, tipo: 'regular' | 'complemento' | 'amistoso' | 'eliminatoria') => void
@@ -136,14 +143,7 @@ function formatDate(d: Date): string {
   return `${y}-${m}-${day}`
 }
 
-export function isValidDateStr(s: string): boolean {
-  if (!s || typeof s !== 'string') return false
-  const match = s.match(/^\d{4}-\d{2}-\d{2}$/)
-  if (!match) return false
-  const [y, m, d] = s.split("-").map(Number)
-  const date = new Date(y, m - 1, d)
-  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d
-}
+export { isValidDateStr } from '@/shared/utils/civil-date'
 
 export function localDateFromString(dateStr: string): Date {
   const [y, m, d] = dateStr.split("-").map(Number)
@@ -410,6 +410,22 @@ export function weekMondayFor(refDate?: string, diasPartido = '', courtSchedules
   return nextMondayFrom(new Date())
 }
 
+/** The saved start day only anchors the first jornada; later ones follow the last jornada. */
+export function scheduleReferenceDate(lastJornadaDate?: string | null, initialDate?: string | null, diasPartido = '', courtSchedules?: Map<string, CourtScheduleConfig>): string | undefined {
+  if (lastJornadaDate) return computeRefDateFromJornada(lastJornadaDate)
+  const start = initialDate?.split('T')[0]
+  if (!start || !isValidDateStr(start)) return undefined
+  const days = courtSchedules?.size
+    ? [...courtSchedules.values()].flatMap((config) => parseDiasPartido(config.diasPartido))
+    : parseDiasPartido(diasPartido)
+  const date = localDateFromString(start)
+  for (let offset = 0; offset < 7; offset++) {
+    if (days.includes(date.getDay())) return formatDate(date)
+    date.setDate(date.getDate() + 1)
+  }
+  return start
+}
+
 /** Un hueco posible de la semana: fecha, hora y la cancha que lo ofrece. */
 export interface SlotCandidate {
   fecha: string
@@ -480,6 +496,7 @@ export function generateSlots(
   maxSlots?: number,
   courtIds: string[] = [],
   courtSchedules?: Map<string, CourtScheduleConfig>,
+  initialDate?: string,
 ): TimeSlotConfig[] {
   if (maxSlots === 0) return []
 
@@ -491,7 +508,7 @@ export function generateSlots(
     descanso,
     weekMondayFor(refDate, diasPartido, courtSchedules),
     courtIds,
-    refDate && isValidDateStr(refDate) ? undefined : tomorrowDate(),
+    initialDate ?? (refDate && isValidDateStr(refDate) ? undefined : tomorrowDate()),
   )
 
   return candidates.slice(0, maxSlots ?? candidates.length).map((candidate, index) => ({
@@ -533,8 +550,18 @@ export const useDivisionScheduleStore = create<DivisionScheduleState>()(
   programacionGuardada: {},
   hasUnsaved: false,
 
+  selectWeek: (divisionId, weekChoice) => set((s) => ({
+    schedules: { ...s.schedules, [divisionId]: { ...(s.schedules[divisionId] ?? { divisionId, slots: [] }), weekChoice } },
+  })),
+  applyWeek: (draft) => set((s) => ({
+    schedules: { ...s.schedules, [draft.divisionId]: draft },
+    programacionGuardada: { ...s.programacionGuardada, [draft.divisionId]: false },
+  })),
+
   initSchedule: (divisionId, diasPartido, horarioPartido, duracionPartido, descanso, refDate, maxSlots, habilitados, courtIds = [], options) => {
     const courtSchedules = options?.courtSchedules
+    const initialDate = options?.initialDate
+    refDate = refDate ?? scheduleReferenceDate(undefined, initialDate, diasPartido, courtSchedules)
     // Serialized so the "same config" guard below can spot a per-court change.
     const courtSchedulesSnapshot = courtSchedules && courtSchedules.size > 0
       ? JSON.stringify([...courtSchedules.entries()].sort((a, b) => a[0].localeCompare(b[0])))
@@ -571,6 +598,7 @@ export const useDivisionScheduleStore = create<DivisionScheduleState>()(
         existing.slots.length,
         courtIds,
         courtSchedules,
+        initialDate,
       )
       existing = {
         ...existing,
@@ -588,9 +616,9 @@ export const useDivisionScheduleStore = create<DivisionScheduleState>()(
     const currentEliminatoriaSlots = existing?.slots.filter((slot) => slot.tipo === 'eliminatoria') ?? []
     const eliminatoriaSlots = currentEliminatoriaSlots.length > 0 ? currentEliminatoriaSlots : retainedEliminatoriaSlots
 
-    if (existing && existing.slotDistributionVersion === SLOT_DISTRIBUTION_VERSION && existing.horarioSnapshot === horarioPartido && existing.diasSnapshot === diasPartido && existing.duracionSnapshot === duracionPartido && existing.descansoSnapshot === descanso && existing.courtSchedulesSnapshot === courtSchedulesSnapshot) {
+    if (existing && existing.initialDateSnapshot === initialDate && existing.slotDistributionVersion === SLOT_DISTRIBUTION_VERSION && existing.horarioSnapshot === horarioPartido && existing.diasSnapshot === diasPartido && existing.duracionSnapshot === duracionPartido && existing.descansoSnapshot === descanso && existing.courtSchedulesSnapshot === courtSchedulesSnapshot) {
       const weekMonday = weekMondayFor(refDate, diasPartido, courtSchedules)
-      const minimumDate = refDate && isValidDateStr(refDate) ? undefined : tomorrowDate()
+      const minimumDate = initialDate ?? (refDate && isValidDateStr(refDate) ? undefined : tomorrowDate())
 
       const migratedPlantilla = existing.plantilla && existing.plantilla.length > 0
         ? existing.plantilla.map((sl) => {
@@ -680,12 +708,13 @@ export const useDivisionScheduleStore = create<DivisionScheduleState>()(
       if (existing?.playoffMode) slots = normalizePlayoffSlotTypes(slots)
 
       const nextSchedule: DivisionSchedule = { divisionId, slots, plantilla: migratedPlantilla, refDate: formatDate(weekMonday), horarioSnapshot: horarioPartido, diasSnapshot: diasPartido, duracionSnapshot: duracionPartido, descansoSnapshot: descanso, descansoEquipoId: existing?.descansoEquipoId, playoffMode: existing?.playoffMode ?? false, courtSchedulesSnapshot, slotDistributionVersion: SLOT_DISTRIBUTION_VERSION }
+      nextSchedule.initialDateSnapshot = initialDate
       nextSchedule.slots = ensureUniqueSlotIds(nextSchedule.slots)
       set((s) => ({ schedules: { ...s.schedules, [divisionId]: nextSchedule }, hasUnsaved: false, programacionGuardada: { ...s.programacionGuardada, [divisionId]: false } }))
       return
     }
 
-     const newSlots = generateSlots(diasPartido, horarioPartido, duracionPartido, descanso, refDate, maxSlots, courtIds, courtSchedules)
+     const newSlots = generateSlots(diasPartido, horarioPartido, duracionPartido, descanso, refDate, maxSlots, courtIds, courtSchedules, initialDate)
     if (existing) {
       for (let i = 0; i < newSlots.length && i < existing.slots.length; i++) {
         newSlots[i].equipoLocalId = existing.slots[i].equipoLocalId
@@ -703,6 +732,7 @@ export const useDivisionScheduleStore = create<DivisionScheduleState>()(
         ? formatDate(getMondayOfThisWeek(localDateFromString(refDate)))
         : existing?.refDate
     const nextSchedule: DivisionSchedule = { divisionId, slots, plantilla: undefined, refDate: refDateForStore, horarioSnapshot: horarioPartido, diasSnapshot: diasPartido, duracionSnapshot: duracionPartido, descansoSnapshot: descanso, descansoEquipoId: existing?.descansoEquipoId, playoffMode: existing?.playoffMode ?? false, courtSchedulesSnapshot, slotDistributionVersion: SLOT_DISTRIBUTION_VERSION }
+    nextSchedule.initialDateSnapshot = initialDate
     nextSchedule.slots = ensureUniqueSlotIds(nextSchedule.slots)
     set((s) => ({ schedules: { ...s.schedules, [divisionId]: nextSchedule }, hasUnsaved: false, programacionGuardada: { ...s.programacionGuardada, [divisionId]: false } }))
   },
@@ -1105,6 +1135,7 @@ export const useDivisionScheduleStore = create<DivisionScheduleState>()(
         descanso,
         weekMonday,
         court ? [court] : [],
+        schedule.minimumDate ?? schedule.initialDateSnapshot,
       )
 
       for (const candidate of candidates) {
@@ -1254,7 +1285,7 @@ export const useDivisionScheduleStore = create<DivisionScheduleState>()(
     if (!schedule) return
 
     const weekMonday = weekMondayFor(
-      lastJornadaFechaInicio ? computeRefDateFromJornada(lastJornadaFechaInicio) : undefined,
+      scheduleReferenceDate(lastJornadaFechaInicio, options?.initialDate, schedule.diasSnapshot),
       schedule.diasSnapshot,
     )
 
@@ -1268,7 +1299,7 @@ export const useDivisionScheduleStore = create<DivisionScheduleState>()(
       const newDate = new Date(weekMonday)
       newDate.setDate(newDate.getDate() + offset)
       return { ...sl, fecha: formatDate(newDate) }
-    }).filter((slot) => !!lastJornadaFechaInicio || slot.tipo === 'eliminatoria' || slot.fecha >= tomorrowDate())
+    }).filter((slot) => !!lastJornadaFechaInicio || slot.tipo === 'eliminatoria' || slot.fecha >= (options?.initialDate ?? tomorrowDate()))
 
     set((s) => ({
       schedules: {
@@ -1277,6 +1308,9 @@ export const useDivisionScheduleStore = create<DivisionScheduleState>()(
           ...schedule,
           slots,
           refDate: formatDate(weekMonday),
+          weekChoice: undefined,
+          minimumDate: undefined,
+          initialDateSnapshot: lastJornadaFechaInicio ? undefined : options?.initialDate,
           descansoEquipoId: undefined,
         },
       },

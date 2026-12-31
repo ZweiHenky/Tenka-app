@@ -6,7 +6,8 @@ import { KeyboardProvider } from "react-native-keyboard-controller"
 import { Stack, type ErrorBoundaryProps } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet"
-import { TourGuideProvider, TourGuideOverlay } from "@wrack/react-native-tour-guide"
+import { TourGuideProvider } from "@wrack/react-native-tour-guide"
+import ManagedTourOverlay from "@/shared/components/ManagedTourOverlay"
 import * as SplashScreen from "expo-splash-screen"
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter"
 import { Sora_600SemiBold, Sora_700Bold } from "@expo-google-fonts/sora"
@@ -19,6 +20,7 @@ import { useThemeStore } from "@/stores/themeStore"
 import { ToastProvider } from "@/shared/components/Toast"
 import { NotificationBootstrap } from "@/infrastructure/notifications/NotificationBootstrap"
 import { BillingBootstrap } from "@/infrastructure/billing/BillingBootstrap"
+import { SubscriptionProvider } from "@/features/billing/SubscriptionProvider"
 import { PlatformBootstrap } from "@/infrastructure/platform/PlatformBootstrap"
 import { AdsProvider } from "@/features/ads/AdsProvider"
 import { NotificationPermissionProvider } from "@/features/notification/NotificationPermissionProvider"
@@ -117,19 +119,21 @@ export default function RootLayout() {
           <BottomSheetModalProvider>
             <AdsProvider>
             <NotificationPermissionProvider>
+            <SubscriptionProvider>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Palette.black } }}>
               <Stack.Screen name="index" />
               <Stack.Screen name="(drawer)" />
               <Stack.Screen name="(auth)" />
               <Stack.Screen name="(public)" />
             </Stack>
+            </SubscriptionProvider>
             <NotificationBootstrap />
             <BillingBootstrap />
             <PlatformBootstrap />
             </NotificationPermissionProvider>
             </AdsProvider>
           </BottomSheetModalProvider>
-          <TourGuideOverlay />
+          <ManagedTourOverlay />
           </KeyboardProvider>
         </QueryClientProvider>
       </ToastProvider>

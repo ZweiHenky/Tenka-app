@@ -74,6 +74,14 @@ describe("premios opcionales", () => {
 })
 
 describe("hydrateDivisionForm", () => {
+  it("conserva el día elegido al editar, valida fechas reales y permite quitarlo", () => {
+    const form = hydrateDivisionForm({ ...division, fechaInicio: '2026-12-06T00:00:00.000Z' }, [])
+    expect(form.fechaInicio).toBe('2026-12-06')
+    expect(buildDivisionPayload({ ...validForm, fechaInicio: form.fechaInicio }, { ligaId: 'l1', isEdit: false }).fechaInicio).toBe('2026-12-06')
+    expect(buildDivisionPayload(validForm, { ligaId: 'l1', isEdit: true }).fechaInicio).toBeNull()
+    expect(divisionFormErrors({ ...validForm, fechaInicio: '2026-02-30' }, []).fechaInicio).toBeDefined()
+    expect(divisionFormErrors(validForm, []).fechaInicio).toBeUndefined()
+  })
   it("arranca en modo compartido cuando la división no tiene filas por cancha", () => {
     const form = hydrateDivisionForm(division, canchas)
     expect(form.mismoHorarioTodasLasCanchas).toBe(true)

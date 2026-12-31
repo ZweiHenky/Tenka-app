@@ -1,6 +1,4 @@
-// Android-only launch: do not add the Google ads native SDK to iOS yet.
+// Native dependencies autolink on both Android and iOS.
 module.exports = {
-  dependencies: {
-    "react-native-google-mobile-ads": { platforms: { ios: null } },
-  },
+  dependencies: {},
 }

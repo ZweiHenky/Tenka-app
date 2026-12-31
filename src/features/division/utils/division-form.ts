@@ -1,6 +1,7 @@
 import type { CourtScheduleRow, CreateDivisionInput, Division, LigaCanchaRef } from "@/domain/interfaces/league"
 import { calculateTimeRangeCapacity, parseTimeRanges, validateTimeRange } from "@/shared/utils/time-range"
 import { EMPTY_MATCH_REGISTRATION, registrationPreferences, type MatchRegistrationSettings } from './match-registration'
+import { isValidDateStr } from '@/shared/utils/civil-date'
 
 /** Días y horario de la división en UNA cancha, tal como los edita el formulario. */
 export interface CourtFormEntry {
@@ -14,6 +15,7 @@ export const EMPTY_COURT_ENTRY: CourtFormEntry = { juega: false, diasPartido: ""
 export interface DivisionFormState extends MatchRegistrationSettings {
   premios: PrizeFormEntry[]
   nombre: string
+  fechaInicio: string
   maxEquipos: string
   arbitraje: string
   duracionPartido: string
@@ -33,6 +35,7 @@ export const EMPTY_DIVISION_FORM: DivisionFormState = {
   ...EMPTY_MATCH_REGISTRATION,
   premios: [],
   nombre: "",
+  fechaInicio: "",
   maxEquipos: "",
   arbitraje: "",
   duracionPartido: "",
@@ -73,6 +76,7 @@ export function hydrateDivisionForm(
       monto: prize.monto == null ? "" : String(prize.monto), descripcion: prize.descripcion ?? "",
     })),
     nombre: division.nombre,
+    fechaInicio: division.fechaInicio?.split('T')[0] ?? "",
     maxEquipos: String(division.maxEquipos),
     arbitraje: String(division.arbitraje),
     duracionPartido: division.duracionPartido != null ? String(division.duracionPartido) : "",
@@ -105,6 +109,7 @@ export type DivisionFormErrors = Partial<Record<keyof DivisionFormState | `canch
 /** Errores por campo para mostrar todas las correcciones pendientes al guardar. */
 export function divisionFormErrors(form: DivisionFormState, canchas: LigaCanchaRef[]): DivisionFormErrors {
   const errors: DivisionFormErrors = {}
+  if (form.fechaInicio && !isValidDateStr(form.fechaInicio)) errors.fechaInicio = "Selecciona una fecha de inicio válida"
   const prizeError = validatePrizes(form.premios)
   if (prizeError) errors.premios = prizeError
   if (!form.nombre.trim()) errors.nombre = "El nombre es obligatorio"
@@ -184,6 +189,7 @@ export function buildDivisionPayload(
       descripcion: prize.descripcion.trim() || null,
     })),
     nombre: form.nombre.trim(),
+    fechaInicio: form.fechaInicio || null,
     maxEquipos: Number(form.maxEquipos),
     arbitraje: Number(form.arbitraje) || 0,
     duracionPartido: form.duracionPartido ? Number(form.duracionPartido) : undefined,

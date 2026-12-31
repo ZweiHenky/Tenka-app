@@ -1,7 +1,8 @@
-import { View, Text, TextInput, TouchableOpacity, Keyboard, Platform } from "react-native"
+import { View, Text, TouchableOpacity, Keyboard, Platform } from "react-native"
 import { useEffect, useState } from "react"
 import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import AppBottomSheetModal from "./AppBottomSheetModal"
+import FormTextField from "./FormTextField"
 
 type Field = {
   name: string
@@ -47,9 +48,9 @@ export default function CrudModal({
     <AppBottomSheetModal visible={visible} onClose={onClose} title={title} snapPoints={["85%"]}>
           {fields.map((f) => (
             <View key={f.name}>
-              <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary, marginBottom: 4 }}>
+              {f.options ? <Text style={{ fontSize: 13, fontFamily: Fonts.semiBold, color: Palette.textSecondary, marginBottom: Gap.sm }}>
                 {f.label}{f.required ? " *" : ""}
-              </Text>
+              </Text> : null}
               {f.options ? (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: Gap.sm }}>
                   {f.options.map((opt) => {
@@ -75,21 +76,17 @@ export default function CrudModal({
                   })}
                 </View>
               ) : (
-                <TextInput
-                  style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, fontSize: 15, color: Palette.text }}
-                  placeholder={f.placeholder || f.label}
-                  placeholderTextColor={Palette.textMuted}
+                <FormTextField
+                  inSheet label={`${f.label}${f.required ? " *" : ""}`}
+                  placeholder={f.placeholder && f.placeholder.length <= 22 ? f.placeholder : f.label.length <= 22 ? f.label : "Escribe aquí"}
+                  hint={f.placeholder && f.placeholder.length > 22 ? f.placeholder : undefined}
+                  counter={f.maxLength ? `${values[f.name]?.length ?? 0}/${f.maxLength}` : undefined}
                   keyboardType={f.keyboardType || "default"}
                   maxLength={f.maxLength}
                   value={values[f.name]}
                   onChangeText={(v) => onChange(f.name, v)}
                 />
               )}
-              {f.maxLength ? (
-                <Text style={{ fontSize: 11, color: Palette.textMuted, textAlign: "right", marginTop: 2 }}>
-                  {(values[f.name]?.length ?? 0)}/{f.maxLength}
-                </Text>
-              ) : null}
             </View>
           ))}
           {children}

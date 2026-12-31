@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState, useRef } from "react"
-import { View, Text, TouchableOpacity, Image, Modal, TextInput, ActivityIndicator, Keyboard, Platform } from "react-native"
-import { Flag, CountryModalProvider, CountryFilter, CountryList, getAllCountries, FlagType } from "react-native-country-picker-modal"
-import type { Country, CountryCode } from "react-native-country-picker-modal"
+import { useEffect, useState, useRef } from "react"
+import { View, Text, TouchableOpacity, Image, ActivityIndicator, Keyboard, Platform } from "react-native"
+import FormTextField from "@/shared/components/FormTextField"
 import { router, useLocalSearchParams, useIsFocused } from "expo-router"
 import { useTourGuide } from "@wrack/react-native-tour-guide"
 import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
@@ -12,8 +11,12 @@ import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
 import LogoImage from "@/shared/components/LogoImage"
 import { useTeam } from "@/features/team/hooks/useTeams"
 import { useAssignJugadorToTeam, useBuscarJugadorParaEquipo, useRemoveJugadorFromTeam, useUpdateJugador, useJugadores } from "@/features/jugador/hooks/useJugadores"
+import PendingPhones from "@/features/jugador/components/PendingPhones"
+import { pendingTeamPhones } from "@/features/jugador/utils/player-phone"
 import { POSICIONES_JUGADOR, type BuscarJugadorEquipoResult } from "@/domain/interfaces/player"
-import { normalizeJugadorPhone } from "@/features/jugador/utils/phone"
+import QRScannerModal from "@/shared/components/QRScannerModal"
+import { parsePlayerCode } from "@/features/jugador/utils/player-code"
+import { usePlayerQrGallery } from "@/features/jugador/hooks/usePlayerQrGallery"
 import { divisionEquipoApi } from "@/features/division-equipo/api/division-equipo"
 import { authClient } from "@/infrastructure/auth/client"
 import CustomHeader from "@/shared/components/CustomHeader"
@@ -32,11 +35,6 @@ import AdBanner from "@/features/ads/AdBanner"
 import { useNavGuard } from "@/shared/hooks/useNavGuard"
 import { parseDorsal } from "@/features/jugador/utils/dorsal"
 
-const PAISES_COMUNES: CountryCode[] = [
-  "MX", "US", "CA", "AR", "BO", "BR", "CL", "CO", "CR", "CU", "DO", "EC",
-  "GT", "HN", "NI", "PA", "PE", "PY", "SV", "UY", "VE", "ES",
-]
-
 function formatPosicion(posicion: string) {
   return POSICIONES_JUGADOR.find((p) => p.id === posicion)?.nombre ?? posicion
 }
@@ -49,7 +47,7 @@ export default function TeamDetailScreen() {
   const [tab, setTab] = useState<"jugadores" | "divisiones" | "logros">("jugadores")
   const isFocused = useIsFocused()
   const { data: team, isLoading, error, refetch } = useTeam(id, isFocused)
-  const { data: jugadores = [], isLoading: loadingPlayers, refetch: refetchPlayers } = useJugadores(id, isFocused && tab === "jugadores")
+  const { data: jugadores = [], isLoading: loadingPlayers, error: playersError, refetch: refetchPlayers } = useJugadores(id, isFocused && tab === "jugadores")
   const { data: divisionLinks = [], isLoading: loadingDivisionLinks, refetch: refetchDivisionLinks } = useQuery({
     queryKey: ["division-equipos", "equipo", id],
     queryFn: () => divisionEquipoApi.findByEquipo(id!),
@@ -62,18 +60,16 @@ export default function TeamDetailScreen() {
   const [refreshing, setRefreshing] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; jugadorId: string; nombre: string } | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [phoneNumber, setPhoneNumber] = useState("")
+  const [qrOptionsOpen, setQrOptionsOpen] = useState(false)
+  const [playerCode, setPlayerCode] = useState("")
+  const [scannerOpen, setScannerOpen] = useState(false)
+  const scannedRef = useRef(false)
   const [dorsal, setDorsal] = useState("")
   const [foundPlayer, setFoundPlayer] = useState<BuscarJugadorEquipoResult | null>(null)
   const [flowError, setFlowError] = useState("")
   const [editTarget, setEditTarget] = useState<{ jugadorId: string; nombre: string; dorsal: number } | null>(null)
   const [editDorsal, setEditDorsal] = useState("")
   const [editError, setEditError] = useState("")
-  const [countryCode, setCountryCode] = useState<CountryCode>("MX")
-  const [callingCode, setCallingCode] = useState("52")
-  const [countryPickerOpen, setCountryPickerOpen] = useState(false)
-  const [countryFilter, setCountryFilter] = useState("")
-  const [allCountries, setAllCountries] = useState<Country[]>([])
   const [keyboardH, setKeyboardH] = useState(0)
 
   const newPlayerBtnRef = useRef<any>(null)
@@ -82,14 +78,14 @@ export default function TeamDetailScreen() {
   const scrollRef = useRef<any>(null)
   const scrollOffsetRef = useRef(0)
   const tourStartedRef = useRef(false)
-  const countryCatalogRequestedRef = useRef(false)
   const [firstPlayerReady, setFirstPlayerReady] = useState(false)
 
   const insets = useSafeAreaInsets()
   const { data: session } = authClient.useSession()
   const { startTour, endTour } = useTourGuide()
 
-  const blocked = searchOpen || countryPickerOpen || !!deleteTarget || !!editTarget || refreshing
+  const pending = team?.esPropio && session?.user && id ? pendingTeamPhones(jugadores, id) : []
+  const blocked = searchOpen || scannerOpen || !!deleteTarget || !!editTarget || refreshing || pending.length > 0
 
   useEffect(() => {
     if (blocked) endTour()
@@ -108,8 +104,8 @@ export default function TeamDetailScreen() {
         {
           id: "team-detail-add-player",
           targetRef: newPlayerBtnRef,
-          title: "Busca jugadores",
-          description: "Busca un perfil por teléfono y agrégalo con su dorsal a la plantilla del equipo.",
+           title: "Agrega jugadores",
+           description: "Busca un perfil por su código o QR y agrégalo con su dorsal a la plantilla del equipo.",
           spotlightPadding: 8,
           tooltipPosition: "bottom",
         },
@@ -138,25 +134,10 @@ export default function TeamDetailScreen() {
   }, [isFocused, isLoading, error, team, session?.user, tab, blocked, jugadores.length, firstPlayerReady, startTour, endTour, insets, Palette])
 
   useEffect(() => {
-    if (!countryPickerOpen || countryCatalogRequestedRef.current) return
-    countryCatalogRequestedRef.current = true
-    void getAllCountries(FlagType.EMOJI, "common", undefined, undefined, PAISES_COMUNES).then(setAllCountries)
-  }, [countryPickerOpen])
-
-  useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (e) => setKeyboardH(e.endCoordinates.height))
     const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setKeyboardH(0))
     return () => { show.remove(); hide.remove() }
   }, [])
-
-  const filteredCountries = useMemo(() => {
-    if (!countryFilter) return allCountries
-    const lower = countryFilter.toLowerCase()
-    return allCountries.filter((c) => {
-      const name = typeof c.name === "string" ? c.name : (c.name as any).common ?? ""
-      return name.toLowerCase().includes(lower) || c.callingCode.some((cc) => cc.includes(countryFilter)) || c.cca2.toLowerCase().includes(lower)
-    })
-  }, [allCountries, countryFilter])
 
   const { data: logros = [], isLoading: loadingLogros, error: logrosError, refetch: refetchLogros } = useCampeonatosEquipo(id, isFocused && tab === "logros")
 
@@ -175,44 +156,53 @@ export default function TeamDetailScreen() {
   }
 
   const resetSearchFlow = () => {
-    setPhoneNumber("")
+    setQrOptionsOpen(false)
+    setPlayerCode("")
     setDorsal("")
     setFoundPlayer(null)
     setFlowError("")
-    setCountryCode("MX")
-    setCallingCode("52")
   }
 
   const closeSearch = () => {
+    playerGallery.cancel()
     setSearchOpen(false)
     resetSearchFlow()
   }
 
-  const handleSearch = async () => {
+  const handleSearch = async (input = playerCode) => {
     if (!id) return
     Keyboard.dismiss()
-    const telefono = normalizeJugadorPhone(callingCode, phoneNumber)
-    if (!telefono) {
+    const codigo = parsePlayerCode(input)
+    if (!codigo) {
       setFoundPlayer(null)
-      setFlowError("Ingresa un teléfono válido")
+      setFlowError("Ingresa el código de jugador o escanea su QR")
       return
     }
     setFoundPlayer(null)
     setDorsal("")
     setFlowError("")
     try {
-      const result = await buscarJugador.mutateAsync({ equipoId: id, telefono })
+      const result = await buscarJugador.mutateAsync({ equipoId: id, codigo })
       if (!result) {
-        setFlowError("No encontramos un perfil de jugador con este teléfono")
+        setFlowError("No encontramos un perfil de jugador con este código")
         return
       }
       setFoundPlayer(result)
+      setQrOptionsOpen(false)
     } catch (error: any) {
       setFlowError(error?.response?.status === 404
-        ? "No encontramos un perfil de jugador con este teléfono"
+        ? "No encontramos un perfil de jugador con este código"
         : error?.message || "No se pudo buscar al jugador")
     }
   }
+
+  const playerGallery = usePlayerQrGallery({
+    onRead: async (code) => {
+      setPlayerCode(code)
+      await handleSearch(code)
+    },
+    onError: setFlowError,
+  })
 
   const handleAssign = async () => {
     if (!id || !foundPlayer || foundPlayer.yaPertenece) return
@@ -297,9 +287,13 @@ export default function TeamDetailScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: Palette.black }}>
       <CustomHeader title={team.nombre} onBack={() => router.back()} />
-      <PullToRefresh scrollRef={scrollRef} onScroll={(e) => { scrollOffsetRef.current = e.nativeEvent.contentOffset.y }} refreshing={refreshing} onRefresh={handleRefresh}>
+      <PullToRefresh keyboardAware scrollRef={scrollRef} onScroll={(e) => { scrollOffsetRef.current = e.nativeEvent.contentOffset.y }} refreshing={refreshing} onRefresh={handleRefresh}>
         <View style={{ padding: Pad.xl, gap: Gap.lg, paddingBottom: 48 }}>
           <TeamDetailHeaderCard nombre={team.nombre} logo={team.logo} codigo={team.codigo} />
+          {pending.length > 0 && <View style={{ display: tab === "jugadores" ? "flex" : "none" }}>
+            <PendingPhones key={`${session?.user.id}:${id}`} teamId={id} players={pending} refresh={refetchPlayers}
+              onEdit={(player) => guard(() => router.push({ pathname: "/(drawer)/team/player-form", params: { equipoId: id!, jugadorId: player.id } }))} />
+          </View>}
           <AdBanner />
           <View ref={tabBarRef}>
              <TabBar
@@ -313,13 +307,15 @@ export default function TeamDetailScreen() {
           <View style={{ gap: Gap.sm }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Text style={{ color: Palette.textSecondary, fontSize: 12, fontFamily: Fonts.semiBold, textTransform: "uppercase", letterSpacing: 0.5 }}>Jugadores</Text>
-               <TouchableOpacity ref={newPlayerBtnRef} accessibilityRole="button" accessibilityLabel="Buscar jugador" onPress={() => setSearchOpen(true)} style={{ backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingVertical: Pad.sm, paddingHorizontal: Pad.md }}>
-                 <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold, fontSize: 12 }}>Buscar jugador</Text>
+               <TouchableOpacity ref={newPlayerBtnRef} accessibilityRole="button" accessibilityLabel="Agregar jugador" onPress={() => setSearchOpen(true)} style={{ backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingVertical: Pad.sm, paddingHorizontal: Pad.md }}>
+                 <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold, fontSize: 12 }}>Agregar jugador</Text>
               </TouchableOpacity>
             </View>
            <Text style={{ color: Palette.textMuted, fontSize: 12 }}>Cada dorsal pertenece únicamente a este equipo</Text>
             {loadingPlayers ? (
               <ActivityIndicator color={Palette.cyan} />
+            ) : playersError && !jugadores.length ? (
+              <ErrorState message="No se pudieron consultar los jugadores" onRetry={() => refetchPlayers()} />
             ) : jugadores.length === 0 ? (
               <EmptyState message="Este equipo todavía no tiene jugadores" icon="groups" />
             ) : (
@@ -332,13 +328,14 @@ export default function TeamDetailScreen() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: Palette.text, fontFamily: Fonts.semiBold, fontSize: 15 }}>{j.nombre}</Text>
-                       <Text style={{ color: Palette.textMuted, fontSize: 12 }}>{formatPosicion(j.posicion)} · Dorsal #{dorsal ?? "-"}</Text>
+                        <Text style={{ color: Palette.textMuted, fontSize: 12 }}>{formatPosicion(j.posicion)} · Dorsal #{dorsal ?? "-"}</Text>
+                        {j.equipoGestorId === id ? <Text style={{ color: Palette.cyan, fontSize: 12 }}>Sin cuenta · Administrado por el equipo</Text> : null}
                      </View>
                      {dorsal != null ? (
                        <TouchableOpacity
                          accessibilityRole="button"
-                         accessibilityLabel={`Editar dorsal de ${j.nombre}`}
-                         onPress={(event) => { event.stopPropagation(); openDorsalEditor(j.id, j.nombre, dorsal) }}
+                         accessibilityLabel={j.equipoGestorId === id ? `Editar perfil de ${j.nombre}` : `Editar dorsal de ${j.nombre}`}
+                         onPress={(event) => { event.stopPropagation(); if (j.equipoGestorId === id) guard(() => router.push({ pathname: "/(drawer)/team/player-form", params: { equipoId: id!, jugadorId: j.id } })); else openDorsalEditor(j.id, j.nombre, dorsal) }}
                          style={{ padding: Pad.sm }}
                        >
                          <MaterialIcons name="edit" size={20} color={Palette.cyan} />
@@ -404,61 +401,82 @@ export default function TeamDetailScreen() {
         </View>
       </PullToRefresh>
 
-       <AppBottomSheetModal visible={searchOpen} onClose={closeSearch} title="Buscar jugador" snapPoints={["75%"]}>
+       <AppBottomSheetModal visible={searchOpen} onClose={closeSearch} title={foundPlayer ? "Agregar jugador" : "Agregar jugador al equipo"} snapPoints={["75%"]}>
+         {!foundPlayer ? <View style={{ gap: Gap.sm, paddingBottom: Pad.base }}>
+           <TouchableOpacity accessibilityRole="button" onPress={() => { closeSearch(); guard(() => router.push({ pathname: "/(drawer)/team/player-form", params: { equipoId: id! } })) }} style={{ minHeight: 48, padding: Pad.md, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.cyan, justifyContent: "center" }}>
+             <Text style={{ color: Palette.cyan, fontFamily: Fonts.semiBold }}>Registrar jugador sin cuenta</Text>
+             <Text style={{ color: Palette.textMuted, fontSize: 12 }}>Exclusivo de este equipo · Requiere teléfono y foto</Text>
+           </TouchableOpacity>
+           <Text style={{ color: Palette.textSecondary, fontFamily: Fonts.semiBold }}>O buscar un perfil existente</Text>
+         </View> : null}
+         {!foundPlayer ? <View key="player-search" collapsable={false} style={{ gap: Gap.md }}>
          <View style={{ gap: Gap.sm }}>
-           <Text style={{ color: Palette.textSecondary, fontFamily: Fonts.medium, fontSize: 13 }}>Teléfono</Text>
-           <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm }}>
-             <TouchableOpacity
-               accessibilityRole="button"
-               accessibilityLabel={`Seleccionar país, código actual más ${callingCode}`}
-               accessibilityState={{ disabled: buscarJugador.isPending }}
-               disabled={buscarJugador.isPending}
-               onPress={() => setCountryPickerOpen(true)}
-               style={{ minHeight: 48, flexDirection: "row", alignItems: "center", backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, paddingHorizontal: Pad.base, gap: Gap.sm }}
-             >
-               <Flag countryCode={countryCode} flagSize={24} />
-               <Text style={{ color: Palette.text, fontFamily: Fonts.semiBold }}>+{callingCode}</Text>
-             </TouchableOpacity>
-             <TextInput
-               accessibilityLabel="Número de teléfono del jugador"
-               editable={!buscarJugador.isPending}
-               value={phoneNumber}
+              <FormTextField
+                 inSheet label="Código de jugador" icon="qr-code" hint="Pega el código público de 32 caracteres, escanea el QR o elige una imagen de la galería."
+                accessibilityLabel="Código del jugador"
+               editable={!buscarJugador.isPending && !playerGallery.busy}
+                value={playerCode}
                onChangeText={(value) => {
-                 setPhoneNumber(value)
+                  setPlayerCode(value.toUpperCase())
                  setFoundPlayer(null)
                  setDorsal("")
                  setFlowError("")
                }}
-               onSubmitEditing={handleSearch}
+                onSubmitEditing={() => handleSearch()}
                returnKeyType="search"
-               placeholder="555 123 4567"
-               placeholderTextColor={Palette.textMuted}
-               keyboardType="phone-pad"
-               maxLength={20}
-               style={{ minHeight: 48, flex: 1, backgroundColor: Palette.surfaceLight, borderWidth: 1, borderColor: Palette.border, borderRadius: Radius.md, paddingHorizontal: Pad.base, color: Palette.text }}
-             />
-           </View>
+                 placeholder="Código de jugador"
+                keyboardType="phone-pad"
+                autoCorrect={false}
+                maxLength={64}
+              />
            <TouchableOpacity
              accessibilityRole="button"
-             accessibilityLabel="Buscar jugador por teléfono"
-             accessibilityState={{ disabled: buscarJugador.isPending }}
-             disabled={buscarJugador.isPending}
-             onPress={handleSearch}
+              accessibilityLabel="Buscar jugador por código"
+             accessibilityState={{ disabled: buscarJugador.isPending || playerGallery.busy }}
+             disabled={buscarJugador.isPending || playerGallery.busy}
+              onPress={() => handleSearch()}
              style={{ minHeight: 48, borderRadius: Radius.md, backgroundColor: Palette.cyan, alignItems: "center", justifyContent: "center", opacity: buscarJugador.isPending ? 0.6 : 1 }}
            >
               {buscarJugador.isPending ? <ActivityIndicator size="small" color={Palette.onAccent} /> : <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold }}>Buscar</Text>}
            </TouchableOpacity>
-         </View>
+          </View>
 
-         {foundPlayer ? (
-           <View style={{ gap: Gap.md }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Buscar jugador por QR"
+            accessibilityState={{ expanded: qrOptionsOpen, disabled: buscarJugador.isPending || playerGallery.busy }}
+            disabled={buscarJugador.isPending || playerGallery.busy}
+            onPress={() => { Keyboard.dismiss(); setQrOptionsOpen(!qrOptionsOpen) }}
+            style={{ minHeight: 48, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, flexDirection: "row", gap: Gap.sm, justifyContent: "center", alignItems: "center" }}>
+            <MaterialIcons name="qr-code-scanner" size={20} color={Palette.cyan} />
+            <Text style={{ color: Palette.cyan, fontFamily: Fonts.medium }}>Buscar por QR</Text>
+            <MaterialIcons name={qrOptionsOpen ? "expand-less" : "expand-more"} size={20} color={Palette.cyan} />
+          </TouchableOpacity>
+
+          {qrOptionsOpen ? <View collapsable={false} style={{ gap: Gap.sm }}>
+          <TouchableOpacity accessibilityRole="button" disabled={buscarJugador.isPending || playerGallery.busy || assignJugador.isPending} onPress={() => { closeSearch(); setQrOptionsOpen(true); scannedRef.current = false; setScannerOpen(true) }} style={{ minHeight: 48, justifyContent: "center", alignItems: "center" }}>
+            <Text style={{ color: Palette.cyan }}>Escanear QR del jugador</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Elegir QR del jugador de la galería"
+            accessibilityState={{ disabled: buscarJugador.isPending || playerGallery.busy || assignJugador.isPending, busy: playerGallery.busy }}
+            disabled={buscarJugador.isPending || playerGallery.busy || assignJugador.isPending}
+            onPress={() => { Keyboard.dismiss(); void playerGallery.open() }}
+            style={{ minHeight: 48, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, flexDirection: "row", gap: Gap.sm, justifyContent: "center", alignItems: "center" }}>
+            {playerGallery.busy ? <ActivityIndicator size="small" color={Palette.cyan} /> : <MaterialIcons name="photo-library" size={20} color={Palette.cyan} />}
+            <Text style={{ color: Palette.cyan, fontFamily: Fonts.medium }}>{playerGallery.busy ? "Leyendo QR…" : "Elegir QR de la galería"}</Text>
+          </TouchableOpacity>
+          </View> : null}
+         </View> : null}
+
+          {foundPlayer ? (
+            <View key={`found-player:${foundPlayer.id}`} collapsable={false} style={{ gap: Gap.md }}>
              <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md, backgroundColor: Palette.surfaceLight, borderRadius: Radius.lg, borderWidth: 1, borderColor: Palette.border, padding: Pad.base }}>
                 <Image source={foundPlayer.foto ? { uri: foundPlayer.foto } : require("@/assets/ejemplos/logo.png")} style={{ width: 52, height: 52, borderRadius: Radius.full }} resizeMode="cover" />
                <View style={{ flex: 1, gap: Gap.micro }}>
                  <Text style={{ color: Palette.text, fontFamily: Fonts.semiBold, fontSize: 15 }}>{foundPlayer.nombre}</Text>
                  <Text style={{ color: Palette.textMuted, fontSize: 12 }}>{formatPosicion(foundPlayer.posicion)}</Text>
-               </View>
-             </View>
+              </View>
+              </View>
+              <Text style={{ color: Palette.textSecondary }}>Revisa la foto y el nombre antes de agregarlo. Antes del partido, compara la ficha con el jugador presente y su identificación.</Text>
              {foundPlayer.yaPertenece ? (
                <>
                  <View style={{ backgroundColor: Palette.cyan10, borderRadius: Radius.md, padding: Pad.md }}>
@@ -471,32 +489,33 @@ export default function TeamDetailScreen() {
              ) : (
                <>
                  <View style={{ gap: Gap.sm }}>
-                    <Text style={{ color: Palette.textSecondary, fontFamily: Fonts.medium, fontSize: 13 }}>Dorsal en este equipo</Text>
-                   <TextInput
+                    <FormTextField
+                      inSheet label="Dorsal en este equipo" icon="tag" editable={!assignJugador.isPending && !playerGallery.busy}
                      accessibilityLabel="Dorsal del jugador"
                      value={dorsal}
                      onChangeText={(value) => { setDorsal(value.replace(/\D/g, "")); setFlowError("") }}
                      onSubmitEditing={handleAssign}
                      returnKeyType="done"
                      placeholder="10"
-                     placeholderTextColor={Palette.textMuted}
                      keyboardType="number-pad"
                      maxLength={3}
-                     style={{ minHeight: 48, backgroundColor: Palette.surfaceLight, borderWidth: 1, borderColor: Palette.border, borderRadius: Radius.md, paddingHorizontal: Pad.base, color: Palette.text }}
                    />
                  </View>
                  <TouchableOpacity
                    accessibilityRole="button"
                    accessibilityLabel="Agregar jugador al equipo"
-                   accessibilityState={{ disabled: assignJugador.isPending }}
-                   disabled={assignJugador.isPending}
+                   accessibilityState={{ disabled: assignJugador.isPending || playerGallery.busy }}
+                   disabled={assignJugador.isPending || playerGallery.busy}
                    onPress={handleAssign}
                    style={{ minHeight: 48, borderRadius: Radius.md, backgroundColor: Palette.cyan, alignItems: "center", justifyContent: "center", opacity: assignJugador.isPending ? 0.6 : 1 }}
                  >
                     {assignJugador.isPending ? <ActivityIndicator size="small" color={Palette.onAccent} /> : <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold }}>Agregar al equipo</Text>}
                  </TouchableOpacity>
                </>
-             )}
+              )}
+              <TouchableOpacity accessibilityRole="button" disabled={assignJugador.isPending || playerGallery.busy} onPress={resetSearchFlow} style={{ minHeight: 48, justifyContent: "center", alignItems: "center" }}>
+                <Text style={{ color: Palette.cyan, fontFamily: Fonts.medium }}>Buscar otro jugador</Text>
+              </TouchableOpacity>
            </View>
          ) : null}
 
@@ -514,8 +533,8 @@ export default function TeamDetailScreen() {
              <Text style={{ color: Palette.textMuted, fontSize: 13 }}>Dorsal en {team.nombre}</Text>
            </View>
            <View style={{ gap: Gap.sm }}>
-             <Text style={{ color: Palette.textSecondary, fontFamily: Fonts.medium, fontSize: 13 }}>Número de dorsal</Text>
-             <TextInput
+              <FormTextField
+                inSheet label="Número de dorsal" icon="tag" error={editError}
                accessibilityLabel="Nuevo dorsal del jugador en este equipo"
                autoFocus
                editable={!updateJugador.isPending}
@@ -524,13 +543,10 @@ export default function TeamDetailScreen() {
                onSubmitEditing={handleUpdateDorsal}
                returnKeyType="done"
                placeholder="10"
-               placeholderTextColor={Palette.textMuted}
                keyboardType="number-pad"
                maxLength={3}
                selectTextOnFocus
-               style={{ minHeight: 48, backgroundColor: Palette.surfaceLight, borderWidth: 1, borderColor: editError ? Palette.danger : Palette.border, borderRadius: Radius.md, paddingHorizontal: Pad.base, color: Palette.text, fontSize: 16 }}
              />
-             {editError ? <Text accessibilityRole="alert" style={{ color: Palette.danger, fontFamily: Fonts.medium, fontSize: 13 }}>{editError}</Text> : null}
            </View>
            <TouchableOpacity
              accessibilityRole="button"
@@ -549,31 +565,14 @@ export default function TeamDetailScreen() {
          </View>
        </AppBottomSheetModal>
 
-       <Modal visible={countryPickerOpen} transparent animationType="slide" onRequestClose={() => setCountryPickerOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: Palette.black, paddingTop: Pad.xl }}>
-          <CountryModalProvider>
-            <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: Pad.base, paddingVertical: Pad.sm }}>
-              <TouchableOpacity onPress={() => setCountryPickerOpen(false)} style={{ padding: 4 }}>
-                <MaterialIcons name="arrow-back" size={24} color={Palette.text} />
-              </TouchableOpacity>
-              <Text style={{ flex: 1, textAlign: "center", color: Palette.text, fontSize: 18, fontFamily: Fonts.semiBold }}>Seleccionar país</Text>
-            </View>
-            <CountryFilter onChangeText={setCountryFilter} autoFocus={true} placeholder="Buscar país..." />
-            <CountryList
-              data={filteredCountries}
-               onSelect={(country) => {
-                 setCountryCode(country.cca2)
-                 setCallingCode(country.callingCode[0] ?? "52")
-                 setFoundPlayer(null)
-                 setDorsal("")
-                 setFlowError("")
-                 setCountryPickerOpen(false)
-                setCountryFilter("")
-              }}
-            />
-          </CountryModalProvider>
-        </View>
-      </Modal>
+       <QRScannerModal visible={scannerOpen} promptText="Escanea el QR del perfil de jugador" onClose={() => { setScannerOpen(false); setSearchOpen(true) }} onBarcodeScanned={({ data }) => {
+         if (scannedRef.current) return
+         scannedRef.current = true
+         setScannerOpen(false)
+         setPlayerCode(parsePlayerCode(data) ?? "")
+         setSearchOpen(true)
+         void handleSearch(data)
+       }} />
 
       <ConfirmationModal
         visible={!!deleteTarget}

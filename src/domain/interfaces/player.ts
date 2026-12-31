@@ -20,6 +20,10 @@ export interface Jugador {
   showPhoneInPublicProfile: boolean
   createdAt: string
   updatedAt: string
+  codigoPublico?: string
+  telefonoRegistrado?: boolean
+  identityUpdatedAt?: string | null
+  equipoGestorId?: string | null
   equipos?: EquipoJugador[]
 }
 
@@ -66,11 +70,11 @@ export interface DivisionJugadorConRel {
 }
 
 export interface CreateJugadorInput {
+  telefono: string
   nombre: string
   posicion: PosicionJugador
   photoAssetId?: string | null
   edad?: number
-  telefono?: string
   equipoId: string
   dorsal: number
 }
@@ -80,12 +84,13 @@ export interface UpdateJugadorInput {
   posicion?: PosicionJugador
   photoAssetId?: string | null
   edad?: number | null
-  telefono?: string | null
+  telefono?: string
   equipoId?: string
   dorsal?: number
 }
 
 export interface UpdateMyProfileInput {
+  telefono?: string
   nombre?: string
   posicion?: PosicionJugador
   photoAssetId?: string | null

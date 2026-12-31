@@ -1,11 +1,14 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react"
 import { useAds } from "@/features/ads/context"
-import { View, Text, TextInput, TouchableOpacity, Image, BackHandler, Keyboard } from "react-native"
+import { View, Text, TouchableOpacity, BackHandler, Keyboard } from "react-native"
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller"
 import { useLocalSearchParams, router, useNavigation } from "expo-router"
 import type { NavigationAction } from "expo-router/build/react-navigation"
 import * as ImagePicker from "expo-image-picker"
-import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
+import { Radius, Pad, Gap, usePalette, Fonts, MaxContentWidth } from "@/constants/theme"
+import FormTextField from "@/shared/components/FormTextField"
+import FormImagePicker from "@/shared/components/FormImagePicker"
+import { formControlStyle, FormType } from "@/constants/forms"
 import { api } from "@/infrastructure/api/client"
 import { useLeague, useCreateLeague, useUpdateLeague } from "@/features/league/hooks/useLeagues"
 import { authClient } from "@/infrastructure/auth/client"
@@ -370,51 +373,47 @@ function LeagueFormContent({ leagueId, userId, isEdit, league }: FormContentProp
         bottomOffset={footerHeight + Pad.md}
         contentContainerStyle={{ padding: Pad.base, paddingBottom: footerHeight + Pad.xl }}
       >
-        <View ref={attachContent} collapsable={false} style={{ gap: Gap.xl }}>
+        <View ref={attachContent} collapsable={false} style={{ gap: Gap.lg, width: "100%", maxWidth: MaxContentWidth, alignSelf: "center" }}>
         <Text style={{ fontFamily: Fonts.sans, fontSize: 12, color: Palette.textMuted }}>* Campos obligatorios</Text>
-        <FormSection title="Datos de la liga">
+        <FormSection title="Datos de la liga" icon="emoji-events" hint="La información que verán los equipos.">
             <View {...bindField("nombre")}>
-              <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary, marginBottom: 4 }}>Nombre *</Text>
-              <TextInput
-                ref={bindInput("nombre")}
+              <FormTextField
+                label="Nombre *" icon="emoji-events" error={nombreError || errors.nombre}
+                inputRef={bindInput("nombre")}
                 accessibilityLabel="Nombre de la liga"
-                style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: nombreError || errors.nombre ? Palette.danger : Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, fontSize: 15, color: Palette.text }}
-                placeholder="Ej: Apertura 2026"
-                placeholderTextColor={Palette.textMuted}
+                editable={!saving}
+                placeholder="Ej. Apertura 2026"
                 value={form.nombre}
                 onChangeText={(v) => { setForm((p) => ({ ...p, nombre: v })); if (nombreError) setNombreError(null) }}
                 maxLength={20}
               />
-              <FormFieldError message={nombreError || errors.nombre} />
             </View>
             <View>
-              <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary, marginBottom: 4 }}>Descripción · Opcional</Text>
-              <TextInput
+              <FormTextField
+                label="Descripción · Opcional" icon="notes" counter={`${form.descripcion.length}/150`} editable={!saving}
                 accessibilityLabel="Descripción de la liga"
-                style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, fontSize: 15, color: Palette.text, minHeight: 80, textAlignVertical: "top" }}
-                placeholder="Descripción de la liga"
-                placeholderTextColor={Palette.textMuted}
+                placeholder="Sobre tu liga"
                 multiline
                 value={form.descripcion}
                 onChangeText={(v) => setForm((p) => ({ ...p, descripcion: v }))}
                 maxLength={150}
               />
-              <Text style={{ fontSize: 11, color: Palette.textMuted, textAlign: "right", marginTop: 2 }}>{form.descripcion.length}/150</Text>
             </View>
         </FormSection>
 
-        <FormSection title="Ubicación" hint="La ubicación permite que los equipos encuentren tu liga.">
+        <FormSection title="Ubicación" icon="place" hint="La ubicación permite que los equipos encuentren tu liga.">
           <View {...bindField("ubicacion")} style={{ gap: Gap.micro }}>
             <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary }}>Dirección o lugar *</Text>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Seleccionar ubicación" onPress={() => setShowLocationPicker(true)}>
-              <View style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: errors.ubicacion ? Palette.danger : Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, minHeight: 48, justifyContent: "center" }}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Seleccionar ubicación" disabled={saving} onPress={() => setShowLocationPicker(true)}>
+              <View style={{ ...formControlStyle(Palette, { error: !!errors.ubicacion, disabled: saving }), paddingVertical: Pad.base, flexDirection: "row", alignItems: "center", gap: Gap.md }}>
+                <MaterialIcons name="place" size={20} color={Palette.textMuted} accessible={false} />
                 {form.ubicacionTexto ? (
-                  <View style={{ flexDirection: "row", alignItems: "center" }}>
-                    <Text style={{ flex: 1, fontSize: 15, color: Palette.text }}>{form.ubicacionTexto}</Text>
+                  <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: Gap.sm }}>
+                    <Text style={{ ...FormType.input, flex: 1, color: Palette.text }}>{form.ubicacionTexto}</Text>
                     <Text style={{ color: Palette.cyan, fontFamily: Fonts.medium, fontSize: 14 }}>Cambiar</Text>
                   </View>
                 ) : (
-                  <Text style={{ color: Palette.textMuted, fontSize: 15 }}>Seleccionar ubicación</Text>
+                  <Text style={{ ...FormType.input, flex: 1, color: Palette.textMuted }}>Seleccionar ubicación</Text>
                 )}
               </View>
             </TouchableOpacity>
@@ -422,37 +421,9 @@ function LeagueFormContent({ leagueId, userId, isEdit, league }: FormContentProp
           </View>
         </FormSection>
 
-        <FormSection title="Imagen de tu liga" hint="Opcional · Personaliza cómo aparece tu liga.">
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={coverUri ? "Cambiar portada" : "Agregar portada"}
-            onPress={() => pickImage("cancha", [16, 9])}
-            style={{ borderRadius: Radius.xl, borderWidth: 1, borderColor: Palette.border, overflow: "hidden", backgroundColor: Palette.surface }}
-          >
-            <View style={{ width: "100%", aspectRatio: 16 / 9, alignItems: "center", justifyContent: "center", backgroundColor: Palette.surfaceLight }}>
-              {coverUri ? (
-                <Image accessible={false} source={{ uri: coverUri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-              ) : <MaterialIcons name="add-photo-alternate" size={40} color={Palette.textMuted} />}
-            </View>
-            <View style={{ flexDirection: "row", gap: Gap.sm, alignItems: "center", justifyContent: "center", padding: Pad.md, minHeight: 48 }}>
-              <MaterialIcons name={coverUri ? "edit" : "add"} size={18} color={Palette.cyan} />
-              <Text style={{ fontFamily: Fonts.medium, color: Palette.cyan, fontSize: 14 }}>{coverUri ? "Cambiar portada" : "Agregar portada"}</Text>
-            </View>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={logoUri ? "Cambiar logo" : "Agregar logo"}
-            onPress={() => pickImage("logo", [1, 1])}
-            style={{ flexDirection: "row", alignItems: "center", gap: Gap.base, paddingVertical: Pad.micro }}
-          >
-            <View style={{ width: 64, height: 64, borderRadius: Radius.full, borderWidth: 1, borderColor: Palette.border, overflow: "hidden", backgroundColor: Palette.surfaceLight, alignItems: "center", justifyContent: "center" }}>
-              {logoUri ? <Image accessible={false} source={{ uri: logoUri }} style={{ width: 64, height: 64 }} resizeMode="cover" /> : <MaterialIcons name="add-a-photo" size={24} color={Palette.textMuted} />}
-            </View>
-            <View style={{ flex: 1, gap: Gap.micro }}>
-              <Text style={{ fontFamily: Fonts.medium, fontSize: 14, color: Palette.text }}>Logo · Opcional</Text>
-              <Text style={{ fontFamily: Fonts.medium, fontSize: 13, color: Palette.cyan }}>{logoUri ? "Cambiar logo" : "Agregar logo"}</Text>
-            </View>
-          </TouchableOpacity>
+        <FormSection title="Imagen de tu liga" icon="photo-library" hint="Opcional · Personaliza cómo aparece tu liga.">
+          <FormImagePicker variant="cover" uri={coverUri} label={coverUri ? "Cambiar portada" : "Agregar portada"} disabled={saving} onPress={() => pickImage("cancha", [16, 9])} />
+          <FormImagePicker uri={logoUri} label={logoUri ? "Cambiar logo" : "Agregar logo"} icon="shield" disabled={saving} onPress={() => pickImage("logo", [1, 1])} />
           <View>
             <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: showImageHelp }} onPress={() => setShowImageHelp((value) => !value)} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: Gap.sm }}>
               <MaterialIcons name="info-outline" size={18} color={Palette.textMuted} />
@@ -468,7 +439,7 @@ function LeagueFormContent({ leagueId, userId, isEdit, league }: FormContentProp
           <FormFieldError message={errors.arbitros} />
           </View>
           <View {...bindField("canchas")}>
-          <FormSection title="Canchas programables">
+          <FormSection title="Canchas programables" icon="stadium">
             <TouchableOpacity
               accessibilityRole="checkbox"
               accessibilityState={{ checked: form.multiplesCanchas }}
@@ -507,12 +478,11 @@ function LeagueFormContent({ leagueId, userId, isEdit, league }: FormContentProp
                       )}
                     </View>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm }}>
-                      <TextInput
-                        ref={bindInput(`cancha:${court.key}`)}
+                      <FormTextField
+                        icon="stadium" error={errors[`cancha:${court.key}`]} containerStyle={{ flex: 1 }} editable={!saving}
+                        inputRef={bindInput(`cancha:${court.key}`)}
                         accessibilityLabel={`Nombre de cancha ${index + 1}`}
-                        style={{ flex: 1, borderRadius: Radius.md, borderWidth: 1, borderColor: errors[`cancha:${court.key}`] ? Palette.danger : Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, fontSize: 15, color: Palette.text }}
-                        placeholder="Ej: Cancha principal"
-                        placeholderTextColor={Palette.textMuted}
+                        placeholder="Nombre de cancha"
                         value={court.nombre}
                         onChangeText={(nombre) => setForm((previous) => ({
                           ...previous,
@@ -534,7 +504,6 @@ function LeagueFormContent({ leagueId, userId, isEdit, league }: FormContentProp
                         </Text>
                       </TouchableOpacity>
                     </View>
-                    <FormFieldError message={errors[`cancha:${court.key}`]} />
                   </View>
                 ))}
                 <TouchableOpacity
@@ -551,7 +520,7 @@ function LeagueFormContent({ leagueId, userId, isEdit, league }: FormContentProp
           </View>
 
           <View {...bindField("reglas")}>
-          <FormSection title="Reglas y directivas">
+          <FormSection title="Reglas y directivas" icon="rule">
             {form.reglas.map((regla, index) => (
               <View key={regla.key} style={{ gap: Gap.sm, padding: Pad.md, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, backgroundColor: Palette.surfaceLight }}>
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Gap.sm }}>
@@ -564,12 +533,11 @@ function LeagueFormContent({ leagueId, userId, isEdit, league }: FormContentProp
                   </TouchableOpacity>
                 </View>
                 <View {...bindField(`regla:${regla.key}:titulo`)}>
-                <TextInput
-                  ref={bindInput(`regla:${regla.key}:titulo`)}
+                <FormTextField
+                  label="Título *" icon="short-text" error={errors[`regla:${regla.key}:titulo`]} editable={!saving}
+                  inputRef={bindInput(`regla:${regla.key}:titulo`)}
                   accessibilityLabel={`Título de regla ${index + 1}`}
-                  style={{ borderRadius: Radius.md, borderWidth: 1, borderColor: errors[`regla:${regla.key}:titulo`] ? Palette.danger : Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, fontSize: 15, color: Palette.text }}
-                  placeholder="Ej: Puntualidad"
-                  placeholderTextColor={Palette.textMuted}
+                  placeholder="Ej. Puntualidad"
                   value={regla.titulo}
                   onChangeText={(titulo) => setForm((p) => ({
                     ...p,
@@ -577,15 +545,13 @@ function LeagueFormContent({ leagueId, userId, isEdit, league }: FormContentProp
                   }))}
                   maxLength={60}
                 />
-                <FormFieldError message={errors[`regla:${regla.key}:titulo`]} />
                 </View>
                 <View {...bindField(`regla:${regla.key}:detalle`)}>
-                <TextInput
-                  ref={bindInput(`regla:${regla.key}:detalle`)}
+                <FormTextField
+                  label="Detalle" icon="notes" error={errors[`regla:${regla.key}:detalle`]} editable={!saving}
+                  inputRef={bindInput(`regla:${regla.key}:detalle`)}
                   accessibilityLabel={`Detalle de regla ${index + 1}`}
-                  style={{ borderRadius: Radius.md, borderWidth: 1, borderColor: errors[`regla:${regla.key}:detalle`] ? Palette.danger : Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, fontSize: 15, color: Palette.text, minHeight: 80, textAlignVertical: "top" }}
                   placeholder="Detalle de la regla"
-                  placeholderTextColor={Palette.textMuted}
                   multiline
                   value={regla.detalle}
                   onChangeText={(detalle) => setForm((p) => ({
@@ -594,7 +560,6 @@ function LeagueFormContent({ leagueId, userId, isEdit, league }: FormContentProp
                   }))}
                   maxLength={500}
                 />
-                <FormFieldError message={errors[`regla:${regla.key}:detalle`]} />
                 </View>
               </View>
             ))}
@@ -609,18 +574,14 @@ function LeagueFormContent({ leagueId, userId, isEdit, league }: FormContentProp
           </FormSection>
           </View>
 
-          <FormSection title="Redes sociales" hint="Opcional · Usa enlaces completos que comiencen con https://">
+          <FormSection title="Redes sociales" icon="link" hint="Opcional · Usa enlaces completos que comiencen con https://">
             {SOCIAL_NETWORKS.map((social) => (
               <View key={social.field} {...bindField(social.field)}>
-                <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary, marginBottom: 4 }}>{social.label}</Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm, backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: errors[social.field] ? Palette.danger : Palette.border, paddingHorizontal: Pad.base }}>
-                  <FontAwesome6 name={social.icon} size={18} color={social.color ?? Palette.text} />
-                  <TextInput
-                    ref={bindInput(social.field)}
+                  <FormTextField
+                    label={social.label} leading={<FontAwesome6 name={social.icon} size={18} color={social.color ?? Palette.text} />} error={errors[social.field]} editable={!saving}
+                    inputRef={bindInput(social.field)}
                     accessibilityLabel={`Enlace de ${social.label}`}
-                    style={{ flex: 1, paddingVertical: Pad.md, fontSize: 15, color: Palette.text }}
-                    placeholder={social.placeholder}
-                    placeholderTextColor={Palette.textMuted}
+                    placeholder="https://…"
                     value={form[social.field]}
                     onChangeText={(value) => setForm((previous) => ({ ...previous, [social.field]: value }))}
                     keyboardType="url"
@@ -629,8 +590,6 @@ function LeagueFormContent({ leagueId, userId, isEdit, league }: FormContentProp
                     autoCorrect={false}
                     maxLength={500}
                   />
-                </View>
-                <FormFieldError message={errors[social.field]} />
               </View>
             ))}
           </FormSection>

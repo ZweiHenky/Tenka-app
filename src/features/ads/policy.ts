@@ -3,6 +3,17 @@ export const ANDROID_AD_UNITS = {
   interstitial: "ca-app-pub-3582580400603793/9958797718",
 } as const
 
+export const IOS_AD_UNITS = {
+  banner: "ca-app-pub-3582580400603793/1346588171",
+  interstitial: "ca-app-pub-3582580400603793/9532586995",
+} as const
+
+export function adUnitsForPlatform(platform: string) {
+  if (platform === "android") return ANDROID_AD_UNITS
+  if (platform === "ios") return IOS_AD_UNITS
+  return null
+}
+
 export function shouldUseLiveAds(appEnv: string, optedIn: string | undefined, development: boolean) {
   return appEnv === "production" && optedIn === "true" && !development
 }

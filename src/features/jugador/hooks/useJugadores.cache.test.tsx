@@ -33,10 +33,12 @@ describe("player roster cache updates", () => {
 
   it("upserts a created player and applies public privacy", async () => {
     const { client, wrapper } = setup()
-    mocks.create.mockResolvedValue(player)
+    mocks.create.mockResolvedValue({ ...player, equipoGestorId: "team-1", equipoRegistroId: "team-1" })
     const { result } = renderHook(() => useCreateJugador(), { wrapper })
-    await act(async () => { await result.current.mutateAsync({ nombre: "Ana", posicion: "MEDIO", equipoId: "team-1", dorsal: 7 }) })
-    expect(client.getQueryData<any[]>(["jugadores", "equipo", "team-1"])?.[0]).toMatchObject({ id: player.id, telefono: null })
+    await act(async () => { await result.current.mutateAsync({ nombre: "Ana", telefono: "5512345678", posicion: "MEDIO", equipoId: "team-1", dorsal: 7 }) })
+    const cached = client.getQueryData<any[]>(["jugadores", "equipo", "team-1"])?.[0]
+    expect(cached).toMatchObject({ id: player.id, telefono: null, equipoGestorId: "team-1" })
+    expect(cached).not.toHaveProperty("equipoRegistroId")
   })
 
   it("removes only the team membership and preserves division roster membership", async () => {

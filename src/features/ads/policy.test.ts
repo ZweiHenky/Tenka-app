@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest"
-import { bannerRoute, InterstitialBudget, managementActionRoute, shouldUseLiveAds } from "./policy"
+import { adUnitsForPlatform, bannerRoute, InterstitialBudget, managementActionRoute, shouldUseLiveAds } from "./policy"
 
-describe("Android advertising policy", () => {
+describe("Mobile advertising policy", () => {
+  it("keeps Apple and Google ad units separate and excludes unsupported platforms", () => {
+    expect(adUnitsForPlatform("ios")).toEqual({
+      banner: "ca-app-pub-3582580400603793/1346588171", interstitial: "ca-app-pub-3582580400603793/9532586995",
+    })
+    expect(adUnitsForPlatform("android")).toEqual({
+      banner: "ca-app-pub-3582580400603793/6594267770", interstitial: "ca-app-pub-3582580400603793/9958797718",
+    })
+    expect(adUnitsForPlatform("web")).toBeNull()
+  })
   it("requires production and explicit opt-in; release preview binaries still use test ads", () => {
     expect(shouldUseLiveAds("preview", "true", false)).toBe(false)
     expect(shouldUseLiveAds("local", "true", false)).toBe(false)

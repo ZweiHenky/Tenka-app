@@ -7,9 +7,11 @@ import { useToast } from "@/shared/components/Toast"
 import { divisionApi } from "@/features/division/api/divisions"
 import { courtAvailabilityApi } from "@/features/court-availability/api/courtAvailability"
 import { planFromAvailability } from "@/features/court-availability/planner"
+import { onLeagueClock } from "@/features/court-availability/league-clock"
 import { useAds } from "@/features/ads/context"
 
 interface UseJornadaGenerationOptions {
+  timeZone?: string
   divisionId: string
   leagueId: string
   ligaCompletada: boolean
@@ -23,6 +25,7 @@ interface UseJornadaGenerationOptions {
 }
 
 export function useJornadaGeneration({
+  timeZone,
   divisionId,
   leagueId,
   ligaCompletada,
@@ -96,11 +99,13 @@ export function useJornadaGeneration({
         return end
       }).filter(Number.isFinite)
       if (starts.length === 0 || ends.length === 0) throw new Error("Los horarios de la jornada no son válidos")
-      const availability = await courtAvailabilityApi.get(
+      const leagueZone = faseLiga && !playoffMode ? timeZone : undefined
+      const margin = leagueZone && leagueZone !== Intl.DateTimeFormat().resolvedOptions().timeZone ? 86_400_000 : 0
+      const availability = onLeagueClock(await courtAvailabilityApi.get(
         division.ligaId,
-        new Date(Math.min(...starts)).toISOString(),
-        new Date(Math.max(...ends)).toISOString(),
-      )
+        new Date(Math.min(...starts) - margin).toISOString(),
+        new Date(Math.max(...ends) + margin).toISOString(),
+      ), leagueZone)
       if (availability.mode === "MULTIPLE" && availability.canchas.length < 2) {
         throw new Error("La liga usa múltiples canchas, pero necesita al menos 2 canchas activas")
       }
@@ -162,6 +167,7 @@ export function useJornadaGeneration({
       toast.error(error instanceof Error ? error.message : "No se pudo generar la jornada")
     }
   }, [
+    timeZone,
     divisionId,
     leagueId,
     ligaCompletada,

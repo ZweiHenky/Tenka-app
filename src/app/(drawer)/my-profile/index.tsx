@@ -1,676 +1,95 @@
-import { useState, useCallback, useRef, useEffect } from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Image,
-  ActivityIndicator,
-} from "react-native";
-import { router, useIsFocused } from "expo-router";
-import { useTourGuide } from "@wrack/react-native-tour-guide";
+import { useEffect, useRef, useState } from "react"
+import { View, Text, TouchableOpacity, Image } from "react-native"
+import { router, useIsFocused } from "expo-router"
+import { useTourGuide } from "@wrack/react-native-tour-guide"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { MaterialIcons } from "@expo/vector-icons"
 import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
-import type { TourStep } from "@wrack/react-native-tour-guide";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MaterialIcons } from "@expo/vector-icons";
-import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme";
-import {
-  useMyProfile,
-  useUpdateMyProfile,
-} from "@/features/jugador/hooks/useJugadores";
-import { useCampeonatosJugador } from "@/features/division-campeon/hooks/useDivisionCampeon";
-import PlayerAchievementsCard from "@/features/player/components/PlayerAchievementsCard";
-import { authClient } from "@/infrastructure/auth/client";
-import type { Jugador } from "@/domain/interfaces/player";
-import { POSICIONES_JUGADOR } from "@/domain/interfaces/player";
-import { useToast } from "@/shared/components/Toast";
-import CustomHeader from "@/shared/components/CustomHeader";
-import LoadingScreen from "@/shared/components/LoadingScreen";
-import PullToRefresh from "@/shared/components/PullToRefresh";
-import { useNavGuard } from "@/shared/hooks/useNavGuard";
-
-function formatPosicion(posicion: string) {
-  return POSICIONES_JUGADOR.find((p) => p.id === posicion)?.nombre ?? posicion;
-}
-
-function ProfileCard({ jugador }: { jugador: Jugador }) {
-  const Palette = usePalette()
-  return (
-    <View
-      style={{
-        backgroundColor: Palette.surface,
-        borderRadius: Radius.xl,
-        borderWidth: 1,
-        borderColor: Palette.border,
-        padding: Pad.xl,
-        alignItems: "center",
-        gap: Gap.md,
-      }}
-    >
-      <View
-        style={{
-          width: 88,
-          height: 88,
-          borderRadius: Radius.full,
-          overflow: "hidden",
-          borderWidth: 2,
-          borderColor: Palette.cyan,
-          backgroundColor: Palette.surfaceLight,
-        }}
-      >
-        <Image
-          source={
-            jugador.foto
-              ? { uri: jugador.foto }
-              : require("@/assets/ejemplos/logo.png")
-          }
-          style={{ width: 88, height: 88 }}
-          resizeMode="cover"
-        />
-      </View>
-      <Text
-        style={{
-          color: Palette.text,
-          fontSize: 22,
-          fontFamily: Fonts.displayBold,
-          textAlign: "center",
-        }}
-      >
-        {jugador.nombre}
-      </Text>
-      <View style={{ flexDirection: "row", gap: Gap.sm }}>
-        <View
-          style={{
-            backgroundColor: Palette.cyan10,
-            borderRadius: Radius.full,
-            paddingHorizontal: Pad.md,
-            paddingVertical: Pad.micro,
-          }}
-        >
-          <Text
-            style={{
-              color: Palette.cyan,
-              fontFamily: Fonts.semiBold,
-              fontSize: 13,
-            }}
-          >
-            {formatPosicion(jugador.posicion)}
-          </Text>
-        </View>
-      </View>
-      {jugador.edad != null ? (
-        <Text style={{ color: Palette.textSecondary, fontSize: 14 }}>
-          {jugador.edad} años
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-function EquiposSection({ jugador }: { jugador: Jugador }) {
-  const Palette = usePalette()
-  const guard = useNavGuard();
-  const equipos = jugador.equipos ?? [];
-  if (equipos.length === 0) return null;
-  return (
-    <View
-      style={{
-        backgroundColor: Palette.surface,
-        borderRadius: Radius.xl,
-        borderWidth: 1,
-        borderColor: Palette.border,
-        padding: Pad.base,
-        gap: Gap.md,
-      }}
-    >
-      <Text
-        style={{ color: Palette.text, fontFamily: Fonts.display, fontSize: 16 }}
-      >
-        Dorsales por equipo
-      </Text>
-      {equipos.map((eq) => (
-        <TouchableOpacity
-          key={eq.equipoId}
-          activeOpacity={0.8}
-          onPress={() =>
-            guard(() =>
-              router.push({
-                pathname: "/(public)/equipo/[id]",
-                params: { id: eq.equipoId },
-              })
-            )
-          }
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: Gap.sm,
-            backgroundColor: Palette.surfaceLight,
-            borderRadius: Radius.md,
-            padding: Pad.sm,
-          }}
-        >
-          <View
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              backgroundColor: Palette.cyan10,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Text
-              style={{
-                color: Palette.cyan,
-                fontFamily: Fonts.displayBold,
-                fontSize: 12,
-              }}
-            >
-              #{eq.dorsal}
-            </Text>
-          </View>
-          <Text
-            style={{ color: Palette.text, fontFamily: Fonts.semiBold, flex: 1 }}
-          >
-            {eq.equipo?.nombre ?? eq.equipoId}
-          </Text>
-          <MaterialIcons
-            name="chevron-right"
-            size={20}
-            color={Palette.textMuted}
-          />
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-}
+import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
+import { useMyProfile } from "@/features/jugador/hooks/useJugadores"
+import PendingPhones from "@/features/jugador/components/PendingPhones"
+import { needsPhone } from "@/features/jugador/utils/player-phone"
+import { useCampeonatosJugador } from "@/features/division-campeon/hooks/useDivisionCampeon"
+import PlayerAchievementsCard from "@/features/player/components/PlayerAchievementsCard"
+import { authClient } from "@/infrastructure/auth/client"
+import { POSICIONES_JUGADOR } from "@/domain/interfaces/player"
+import CustomHeader from "@/shared/components/CustomHeader"
+import LoadingScreen from "@/shared/components/LoadingScreen"
+import ErrorState from "@/shared/components/ErrorState"
+import EmptyState from "@/shared/components/EmptyState"
+import PullToRefresh from "@/shared/components/PullToRefresh"
+import QrCard from "@/shared/components/QrCard"
+import { useNavGuard } from "@/shared/hooks/useNavGuard"
 
 export default function MyProfileScreen() {
-  const Palette = usePalette()
-  const toast = useToast();
-  const guard = useNavGuard();
-  const { data: session, isPending: sessionPending } = authClient.useSession();
-  const user = session?.user;
-  const phone = (user as any)?.phoneNumber;
-  const phoneVerified = (user as any)?.phoneNumberVerified;
-  const canQuery = !sessionPending && !!phone && !!phoneVerified;
-  const {
-    data: jugador,
-    isLoading,
-    error,
-    refetch: refetchMyProfile,
-  } = useMyProfile(canQuery);
-  const { data: logros = [] } = useCampeonatosJugador(jugador?.id, canQuery);
-  const updateProfile = useUpdateMyProfile();
-  const [savingVisibility, setSavingVisibility] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const createBtnRef = useRef<any>(null);
-  const editBtnRef = useRef<any>(null);
-  const profileCardRef = useRef<any>(null);
-  const phoneRef = useRef<any>(null);
-  const teamsRef = useRef<any>(null);
-  const scrollRef = useRef<any>(null);
-  const scrollOffsetRef = useRef(0);
-  const createTourStartedRef = useRef(false);
-  const manageTourStartedRef = useRef(false);
-  const [profileCardReady, setProfileCardReady] = useState(false);
-  const [phoneReady, setPhoneReady] = useState(false);
-  const [teamsReady, setTeamsReady] = useState(false);
-
-  const insets = useSafeAreaInsets();
-  const isFocused = useIsFocused();
-  const { startTour } = useTourGuide();
-
-  const managementTargetsReady = profileCardReady && phoneReady && teamsReady;
+  const palette = usePalette()
+  const guard = useNavGuard()
+  const focused = useIsFocused()
+  const insets = useSafeAreaInsets()
+  const { data: session, isPending } = authClient.useSession()
+  const { data: jugador, isLoading, error, refetch } = useMyProfile(focused && !isPending && !!session?.user, true)
+  const pending = !!jugador && needsPhone(jugador)
+  const { data: logros = [] } = useCampeonatosJugador(jugador?.id, !!session?.user && !pending)
+  const [refreshing, setRefreshing] = useState(false)
+  const actionRef = useRef<any>(null)
+  const started = useRef(false)
+  const { startTour } = useTourGuide()
+  const edit = () => guard(() => router.push("/(drawer)/my-profile/form"))
 
   useEffect(() => {
-    if (!isFocused || sessionPending || isLoading || error) return;
+    if (!focused || isPending || isLoading || error || !session?.user || pending || started.current) return
+    let active = true
+    void tourYaCompletado("player-identity-v2").then((seen) => {
+      if (!active || seen || !actionRef.current) return
+      started.current = true
+      startTour([{ id: "player-identity", targetRef: actionRef, title: jugador ? "Tu identidad deportiva" : "Crea tu perfil", description: "Registra tu teléfono privado y una foto del rostro. Comparte tu código o QR para que te agreguen a los equipos. La revisión es presencial.", spotlightPadding: 8, tooltipPosition: "bottom" }], tourConfig({ palette, tourId: "player-identity-v2", insets }))
+    })
+    return () => { active = false }
+  }, [focused, isPending, isLoading, error, session?.user, jugador, pending, startTour, insets, palette])
 
-    if (!jugador) {
-      if (createTourStartedRef.current) return;
-      const init = async () => {
-        const seen = await tourYaCompletado("player-profile-create-v1");
-        if (seen) {
-          createTourStartedRef.current = true;
-          return;
-        }
-        if (!createBtnRef.current) return;
-        createTourStartedRef.current = true;
-        startTour(
-          [
-            {
-              id: "player-profile-create",
-              targetRef: createBtnRef,
-              title: "Crea tu perfil de jugador",
-              description:
-                "Crea tu perfil para aparecer en los equipos y ligas donde participes.",
-              spotlightPadding: 8,
-              tooltipPosition: "bottom",
-            },
-          ],
-          tourConfig({ palette: Palette, tourId: "player-profile-create-v1", insets }),
-        );
-      };
-      init();
-    } else {
-      if (manageTourStartedRef.current) return;
-      if (
-        !editBtnRef.current ||
-        !profileCardRef.current ||
-        !phoneRef.current ||
-        !teamsRef.current ||
-        !managementTargetsReady
-      )
-        return;
-      const init = async () => {
-        const seen = await tourYaCompletado("player-profile-management-v1");
-        if (seen) {
-          manageTourStartedRef.current = true;
-          return;
-        }
-        manageTourStartedRef.current = true;
-        const teamStep: TourStep =
-          jugador.equipos && jugador.equipos.length > 0
-            ? {
-                id: "profile-teams",
-                targetRef: teamsRef,
-                title: "Tus equipos",
-                description:
-                  "Toca un equipo para ver su detalle, divisiones y resultados.",
-                spotlightPadding: 8,
-                tooltipPosition: "top",
-              }
-            : {
-                id: "profile-teams",
-                targetRef: teamsRef,
-                title: "Tus equipos",
-                description:
-                  "Cuando un equipo te agregue, aparecerá aquí con su nombre y dorsal.",
-                spotlightPadding: 8,
-                tooltipPosition: "top",
-              };
-        startTour(
-          [
-            {
-              id: "profile-detail",
-              targetRef: profileCardRef,
-              title: "Tu perfil de jugador",
-              description:
-                "Revisa tu foto, nombre y posición. Tus dorsales se muestran por separado en cada equipo.",
-              spotlightPadding: 8,
-              tooltipPosition: "bottom",
-            },
-            {
-              id: "profile-edit",
-              targetRef: editBtnRef,
-              title: "Actualiza tu perfil",
-              description:
-                "Cambia tu foto, nombre, posición y demás datos personales.",
-              spotlightPadding: 8,
-              tooltipPosition: "bottom",
-            },
-            {
-              id: "profile-phone",
-              targetRef: phoneRef,
-              title: "Controla tu privacidad",
-              description:
-                "Decide si tu teléfono aparece en el detalle público de tu perfil.",
-              spotlightPadding: 8,
-              tooltipPosition: "top",
-            },
-            teamStep,
-          ],
-          tourConfig({
-            palette: Palette,
-            tourId: "player-profile-management-v1",
-            insets,
-            getCurrentScrollOffset: () => scrollOffsetRef.current,
-          }),
-        );
-      };
-      init();
-    }
-  }, [
-    isFocused,
-    sessionPending,
-    isLoading,
-    error,
-    jugador,
-    startTour,
-    insets,
-    managementTargetsReady,
-    Palette,
-  ]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    try {
-      await refetchMyProfile();
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  const handleTogglePhoneVisibility = useCallback(async () => {
-    if (!jugador) return;
-    const next = !jugador.showPhoneInPublicProfile;
-    setSavingVisibility(true);
-    try {
-      await updateProfile.mutateAsync({ showPhoneInPublicProfile: next });
-      toast.success(next ? "Teléfono visible" : "Teléfono oculto");
-    } catch {
-      toast.error("Error al cambiar la visibilidad");
-    } finally {
-      setSavingVisibility(false);
-    }
-  }, [jugador, updateProfile, toast]);
-
-  if (sessionPending || isLoading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: Palette.black }}>
-        <CustomHeader title="Mi perfil" />
-        <LoadingScreen />
-      </View>
-    );
-  }
-
-  if (!user) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: Palette.black,
-          justifyContent: "center",
-          alignItems: "center",
-          padding: Pad.xl,
-        }}
-      >
-        <Text
-          style={{
-            color: Palette.textMuted,
-            fontSize: 16,
-            textAlign: "center",
-          }}
-        >
-          Inicia sesión para ver tu perfil
-        </Text>
-      </View>
-    );
-  }
-
-  if (!phone || !phoneVerified) {
-    return (
-      <View style={{ flex: 1, backgroundColor: Palette.black }}>
-        <CustomHeader title="Mi perfil" />
-        <View
-          style={{
-            flex: 1,
-            justifyContent: "center",
-            alignItems: "center",
-            padding: Pad.xl,
-            gap: Gap.lg,
-          }}
-        >
-          <MaterialIcons name="phone" size={56} color={Palette.textMuted} />
-          <Text
-            style={{
-              color: Palette.text,
-              fontSize: 18,
-              fontFamily: Fonts.display,
-              textAlign: "center",
-            }}
-          >
-            Vincula y verifica tu teléfono
-          </Text>
-          <Text
-            style={{
-              color: Palette.textSecondary,
-              fontSize: 14,
-              textAlign: "center",
-              lineHeight: 20,
-            }}
-          >
-            Necesitas un teléfono verificado en tu cuenta para crear un perfil
-            de jugador.
-          </Text>
-          <TouchableOpacity
-            onPress={() => guard(() => router.push("/(drawer)/account"))}
-            style={{
-              backgroundColor: Palette.cyan,
-              borderRadius: Radius.md,
-              paddingVertical: Pad.md,
-              paddingHorizontal: Pad.xl,
-            }}
-          >
-            <Text
-              style={{
-                color: Palette.onAccent,
-                fontFamily: Fonts.semiBold,
-                fontSize: 15,
-              }}
-            >
-              Ir a Cuenta
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  }
-
-  if (!jugador) {
-    return (
-      <View style={{ flex: 1, backgroundColor: Palette.black }}>
-        <CustomHeader title="Mi perfil" />
-        <View
-          style={{
-            flex: 1,
-            justifyContent: "center",
-            alignItems: "center",
-            padding: Pad.xl,
-            gap: Gap.lg,
-          }}
-        >
-          <MaterialIcons
-            name="sports-soccer"
-            size={56}
-            color={Palette.textMuted}
-          />
-          <Text
-            style={{
-              color: Palette.text,
-              fontSize: 18,
-              fontFamily: Fonts.display,
-              textAlign: "center",
-            }}
-          >
-            Crea tu perfil de jugador
-          </Text>
-          <Text
-            style={{
-              color: Palette.textSecondary,
-              fontSize: 14,
-              textAlign: "center",
-              lineHeight: 20,
-            }}
-          >
-            Tu perfil aparecerá en los equipos y ligas donde juegues. Si ya te
-            registraron con tu teléfono, lo vincularemos automáticamente.
-          </Text>
-          <TouchableOpacity
-            ref={createBtnRef}
-            onPress={() =>
-              guard(() => router.push({ pathname: "/(drawer)/my-profile/form" }))
-            }
-            style={{
-              backgroundColor: Palette.cyan,
-              borderRadius: Radius.md,
-              paddingVertical: Pad.md,
-              paddingHorizontal: Pad.xl,
-            }}
-          >
-            <Text
-              style={{
-                color: Palette.onAccent,
-                fontFamily: Fonts.semiBold,
-                fontSize: 15,
-              }}
-            >
-              Crear perfil
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  }
-
-  return (
-    <View style={{ flex: 1, backgroundColor: Palette.black }}>
-      <CustomHeader
-        title="Mi perfil"
-        rightActions={[
-          {
-            icon: "edit",
-            onPress: () =>
-              guard(() => router.push({ pathname: "/(drawer)/my-profile/form" })),
-            bg: Palette.cyan,
-            color: Palette.onAccent,
-            ref: editBtnRef,
-          },
-        ]}
-      />
-      <PullToRefresh
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-        scrollRef={scrollRef}
-        onScroll={(e) => {
-          scrollOffsetRef.current = e.nativeEvent.contentOffset.y;
-        }}
-      >
-        <View style={{ padding: Pad.xl, gap: Gap.lg, paddingBottom: 48 }}>
-          <View ref={profileCardRef} onLayout={() => setProfileCardReady(true)}>
-            <ProfileCard jugador={jugador} />
-          </View>
-
-          <View
-            ref={phoneRef}
-            onLayout={() => setPhoneReady(true)}
-            style={{
-              backgroundColor: Palette.surface,
-              borderRadius: Radius.xl,
-              borderWidth: 1,
-              borderColor: Palette.border,
-              padding: Pad.base,
-              gap: Gap.sm,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: "600",
-                    color: Palette.textMuted,
-                    textTransform: "uppercase",
-                    letterSpacing: 1,
-                  }}
-                >
-                  Teléfono en público
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: Palette.textMuted,
-                    marginTop: Gap.micro,
-                  }}
-                >
-                  {jugador.showPhoneInPublicProfile
-                    ? "Visible en el detalle público de jugador."
-                    : "Oculto en el detalle público de jugador."}
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={handleTogglePhoneVisibility}
-                disabled={savingVisibility}
-                style={{
-                  backgroundColor: jugador.showPhoneInPublicProfile
-                    ? Palette.danger10
-                    : Palette.cyan10,
-                  borderWidth: 1,
-                  borderColor: jugador.showPhoneInPublicProfile
-                    ? Palette.danger
-                    : Palette.cyan,
-                  borderRadius: Radius.md,
-                  paddingHorizontal: Pad.md,
-                  paddingVertical: Pad.sm,
-                  minWidth: 118,
-                  alignItems: "center",
-                  opacity: savingVisibility ? 0.45 : 1,
-                }}
-              >
-                {savingVisibility ? (
-                  <ActivityIndicator
-                    size="small"
-                    color={
-                      jugador.showPhoneInPublicProfile
-                        ? Palette.danger
-                        : Palette.cyan
-                    }
-                  />
-                ) : (
-                  <Text
-                    style={{
-                      color: jugador.showPhoneInPublicProfile
-                        ? Palette.danger
-                        : Palette.cyan,
-                      fontSize: 12,
-                      fontWeight: "700",
-                      textAlign: "center",
-                    }}
-                  >
-                    {jugador.showPhoneInPublicProfile ? "Ocultar" : "Mostrar"}
-                  </Text>
-                )}
-              </TouchableOpacity>
+  const card = { backgroundColor: palette.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: palette.border, padding: Pad.xl, gap: Gap.md }
+  return <View style={{ flex: 1, backgroundColor: palette.black }}>
+    <CustomHeader title="Mi perfil" rightActions={jugador && !pending ? [{ icon: "edit", onPress: edit, ref: actionRef, bg: palette.cyan, color: palette.onAccent }] : []} />
+    {isPending || isLoading ? <LoadingScreen />
+      : !session?.user ? <EmptyState message="Inicia sesión para ver tu perfil" actionLabel="Iniciar sesión" onAction={() => guard(() => router.push("/(auth)/sign-in"))} />
+        : error && !jugador ? <ErrorState message="No se pudo consultar tu perfil" onRetry={() => refetch()} />
+          : <PullToRefresh keyboardAware refreshing={refreshing} onRefresh={async () => { setRefreshing(true); try { await refetch() } finally { setRefreshing(false) } }}>
+            <View collapsable={false} style={{ padding: Pad.xl, gap: Gap.lg, paddingBottom: 48 }}>
+              {error ? <ErrorState message="No se pudo actualizar; mostramos tu perfil guardado" onRetry={() => refetch()} /> : null}
+              {/* Keep separate native parents when the cache replaces the empty state
+                  with a saved profile, including while this screen is behind the form. */}
+              {!jugador ? <View key="empty-profile" collapsable={false} style={card}>
+                <Text style={{ color: palette.text, fontFamily: Fonts.display, fontSize: 20 }}>Crea tu perfil de jugador</Text>
+                <Text style={{ color: palette.textSecondary }}>Necesitas teléfono y foto del rostro para participar. Si ya te registraron, contacta a soporte para recuperar ese perfil y conservar tu historial.</Text>
+                <TouchableOpacity ref={actionRef} accessibilityRole="button" onPress={edit} style={{ minHeight: 48, backgroundColor: palette.cyan, borderRadius: Radius.md, alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ color: palette.onAccent, fontFamily: Fonts.semiBold }}>Crear perfil</Text>
+                </TouchableOpacity>
+              </View> : pending ? <PendingPhones key={jugador.id} players={[jugador]} onEdit={edit} refresh={refetch} />
+              : <View key={`profile:${jugador.id}`} collapsable={false} style={{ gap: Gap.lg }}>
+                <View style={{ ...card, alignItems: "center" }}>
+                  {jugador.foto ? <Image source={{ uri: jugador.foto }} style={{ width: 100, height: 100, borderRadius: Radius.full }} /> : <MaterialIcons name="person" size={72} color={palette.textMuted} />}
+                  <Text selectable style={{ color: palette.text, fontFamily: Fonts.displayBold, fontSize: 22, textAlign: "center" }}>{jugador.nombre}</Text>
+                  <Text style={{ color: palette.cyan }}>{POSICIONES_JUGADOR.find((p) => p.id === jugador.posicion)?.nombre ?? jugador.posicion}</Text>
+                  {jugador.edad != null ? <Text style={{ color: palette.textSecondary }}>{jugador.edad} años</Text> : null}
+                </View>
+                {!jugador.foto ? <View style={card}>
+                  <Text style={{ color: palette.text, fontFamily: Fonts.semiBold }}>Completa tu identidad para participar</Text>
+                  <TouchableOpacity accessibilityRole="button" onPress={edit} style={{ minHeight: 48, justifyContent: "center" }}><Text style={{ color: palette.cyan }}>Completar foto</Text></TouchableOpacity>
+                </View> : null}
+                {jugador.codigoPublico ? <>
+                  <QrCard value={`tenka:jugador:${jugador.codigoPublico}`} label="Tu código de jugador" hint="Compártelo con tu capitán para que te agregue a su equipo." shareTitle={`Perfil de ${jugador.nombre}`} />
+                </> : null}
+                <PlayerAchievementsCard logros={logros} />
+                <View style={card}>
+                  <Text style={{ color: palette.text, fontFamily: Fonts.display, fontSize: 16 }}>Dorsales por equipo</Text>
+                  {jugador.equipos?.length ? jugador.equipos.map((entry) => <TouchableOpacity key={entry.equipoId} accessibilityRole="button" onPress={() => guard(() => router.push({ pathname: "/(public)/equipo/[id]", params: { id: entry.equipoId } }))} style={{ minHeight: 48, flexDirection: "row", gap: Gap.md, alignItems: "center" }}>
+                    <Text style={{ color: palette.cyan, fontFamily: Fonts.displayBold }}>#{entry.dorsal}</Text>
+                    <Text style={{ flex: 1, color: palette.text }}>{entry.equipo?.nombre ?? "Equipo"}</Text>
+                    <MaterialIcons name="chevron-right" size={20} color={palette.textMuted} />
+                  </TouchableOpacity>) : <Text style={{ color: palette.textMuted }}>Aún no perteneces a ningún equipo. Comparte tu código con tu capitán.</Text>}
+                </View>
+              </View>}
             </View>
-          </View>
-
-          <PlayerAchievementsCard logros={logros} />
-
-          <View ref={teamsRef} onLayout={() => setTeamsReady(true)}>
-            {jugador.equipos && jugador.equipos.length > 0 ? (
-              <EquiposSection jugador={jugador} />
-            ) : (
-              <View
-                style={{
-                  backgroundColor: Palette.surface,
-                  borderRadius: Radius.xl,
-                  borderWidth: 1,
-                  borderColor: Palette.border,
-                  padding: Pad.xl,
-                  alignItems: "center",
-                  gap: Gap.sm,
-                }}
-              >
-                <MaterialIcons
-                  name="groups"
-                  size={32}
-                  color={Palette.textMuted}
-                />
-                <Text
-                  style={{
-                    color: Palette.textMuted,
-                    fontSize: 14,
-                    textAlign: "center",
-                  }}
-                >
-                  Aún no perteneces a ningún equipo. Cuando un equipo te
-                  agregue, aparecerá aquí.
-                </Text>
-              </View>
-            )}
-          </View>
-        </View>
-      </PullToRefresh>
-    </View>
-  );
+          </PullToRefresh>}
+  </View>
 }

@@ -15,7 +15,6 @@ import { getAuthErrorMessage } from "@/infrastructure/auth/errors"
 import { useNavGuard } from "@/shared/hooks/useNavGuard"
 import { waitForIdle } from "@/shared/utils/wait-for-idle"
 import { isRateLimitError } from "@/infrastructure/api/rate-limit"
-import type { League } from "@/domain/interfaces/league"
 import { accountQuotaKey } from "@/features/users/quota"
 import { billingKeys } from "@/features/billing/hooks/queryKeys"
 import type { UserRole } from "@/domain/interfaces/user"
@@ -26,8 +25,6 @@ export default function ProfileScreen() {
   const { data: session, isPending, refetch: refetchSession } = authClient.useSession()
   const user = session?.user
   const role = (user as { rol?: UserRole } | undefined)?.rol
-  const [savingPhoneVisibility, setSavingPhoneVisibility] = useState(false)
-  const [phoneVisibleOverride, setPhoneVisibleOverride] = useState<boolean | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [activatingRole, setActivatingRole] = useState(false)
@@ -89,38 +86,11 @@ export default function ProfileScreen() {
     }
   }
 
-  const handleUserUpdated = useCallback((showPhoneInPublicLeague: boolean) => {
-    qc.setQueriesData<League>({
-      queryKey: ["leagues"],
-      predicate: (query) => query.queryKey.length === 2 && query.queryKey[1] !== "user",
-    }, (league) => league?.user ? {
-      ...league,
-      user: { ...league.user, showPhoneInPublicLeague },
-    } : league)
-  }, [qc])
-
   const handleRefresh = async () => {
     setRefreshing(true)
     await refetchSession({ query: { disableCookieCache: true } })
     setRefreshing(false)
   }
-
-  const handleTogglePhoneVisibility = useCallback(async () => {
-    if (!user || !(user as any).phoneNumber) return
-    const next = phoneVisibleOverride ?? !!((user as any).showPhoneInPublicLeague)
-    const nextValue = !next
-    setSavingPhoneVisibility(true)
-    setPhoneVisibleOverride(nextValue)
-    try {
-      await userApi.updatePhoneVisibility(nextValue)
-      await refetchSession({ query: { disableCookieCache: true } })
-      handleUserUpdated(nextValue)
-    } catch {
-      setPhoneVisibleOverride(next)
-    } finally {
-      setSavingPhoneVisibility(false)
-    }
-  }, [handleUserUpdated, phoneVisibleOverride, refetchSession, user])
 
   if (isPending) {
     return (
@@ -147,7 +117,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: Palette.black }}>
-      <CustomHeader title="Cuenta" rightActions={[{ icon: "edit", onPress: () => guard(() => router.push("/(drawer)/account/edit")) }]} />
+      <CustomHeader title="Cuenta" />
       <PullToRefresh refreshing={refreshing} onRefresh={handleRefresh}>
         <View style={{ padding: Pad.xl, gap: Gap.lg }}>
           <View style={{ alignItems: "center", gap: Gap.sm, marginBottom: Gap.base }}>
@@ -169,13 +139,6 @@ export default function ProfileScreen() {
             <Section label="Correo electrónico" value={user.email} />
             <View style={{ height: 1, backgroundColor: Palette.border }} />
             <Section label="Rol" value={((user as any).rol ?? "—")} />
-            <View style={{ height: 1, backgroundColor: Palette.border }} />
-            <PhoneSection
-              phone={(user as any).phoneNumber ?? ""}
-              isPublic={phoneVisibleOverride ?? !!((user as any).showPhoneInPublicLeague)}
-              isSaving={savingPhoneVisibility}
-              onToggle={handleTogglePhoneVisibility}
-            />
           </View>
 
           <TouchableOpacity
@@ -249,46 +212,6 @@ export default function ProfileScreen() {
         onConfirm={handleDeleteAccount}
         onClose={() => setDeleteModalOpen(false)}
       />
-    </View>
-  )
-}
-
-function PhoneSection({ phone, isPublic, isSaving, onToggle }: { phone: string; isPublic: boolean; isSaving: boolean; onToggle: () => void }) {
-  const Palette = usePalette()
-  const hasPhone = !!phone
-
-  return (
-    <View style={{ gap: Gap.sm }}>
-      <Text style={{ fontSize: 12, fontWeight: "600", color: Palette.textMuted, textTransform: "uppercase", letterSpacing: 1 }}>
-        Teléfono
-      </Text>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: Gap.md }}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 16, color: hasPhone ? Palette.text : Palette.textMuted, fontWeight: hasPhone ? "500" : "400" }}>
-            {hasPhone ? phone : "Todavía no existe uno"}
-          </Text>
-          {hasPhone ? (
-            <Text style={{ fontSize: 12, color: Palette.textMuted, marginTop: Gap.micro }}>
-              {isPublic ? "Visible en el detalle público de tus ligas." : "Oculto en el detalle público de tus ligas."}
-            </Text>
-          ) : null}
-        </View>
-        {hasPhone ? (
-          <TouchableOpacity
-            onPress={onToggle}
-            disabled={isSaving}
-            style={{ backgroundColor: isPublic ? Palette.danger10 : Palette.cyan10, borderWidth: 1, borderColor: isPublic ? Palette.danger : Palette.cyan, borderRadius: Radius.md, paddingHorizontal: Pad.md, paddingVertical: Pad.sm, minWidth: 118, alignItems: "center", opacity: isSaving ? 0.45 : 1 }}
-          >
-            {isSaving ? (
-              <ActivityIndicator size="small" color={isPublic ? Palette.danger : Palette.cyan} />
-            ) : (
-              <Text style={{ color: isPublic ? Palette.danger : Palette.cyan, fontSize: 12, fontWeight: "700", textAlign: "center" }}>
-                {isPublic ? "Ocultar" : "Mostrar"}
-              </Text>
-            )}
-          </TouchableOpacity>
-        ) : null}
-      </View>
     </View>
   )
 }

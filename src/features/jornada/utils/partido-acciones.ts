@@ -76,6 +76,6 @@ export function secondaryActions(estado: string | null): AccionSecundaria[] {
     ]
   }
   if (estado === "SUSPENDIDO") return [{ label: "Reabrir", targetEstado: "PROGRAMADO", icon: "replay" }]
-  if (estado === "EN_JUEGO") return [{ label: "Suspender", targetEstado: "SUSPENDIDO", icon: "pause-circle-outline" }]
+  if (estado === "PROGRAMADO" || estado === "EN_JUEGO" || estado == null) return [{ label: "Suspender", targetEstado: "SUSPENDIDO", icon: "pause-circle-outline" }]
   return []
 }

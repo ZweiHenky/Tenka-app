@@ -1,4 +1,4 @@
-// Web, iOS and tests never import the Android native module.
+// Web and tests never import the mobile native module. Metro uses native.native.ts on iOS/Android.
 export type AdsSdk = typeof import("react-native-google-mobile-ads")
 export async function initializeAds(): Promise<AdsSdk | null> { return null }
 export function prepareInterstitial(_sdk: AdsSdk, _live: boolean) {}

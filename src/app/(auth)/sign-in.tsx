@@ -10,14 +10,19 @@ import { useToast } from "@/shared/components/Toast"
 import ErrorState from "@/shared/components/ErrorState"
 import { Ionicons } from "@expo/vector-icons"
 import GoogleLogo from "@/features/auth/components/google-logo"
+import { nativePresentation, NativePresentationBusyError } from "@/shared/utils/native-presentation"
+import { useNativePresentation } from "@/shared/hooks/useNativePresentation"
 
 export default function SignInScreen() {
   const Palette = usePalette()
   const styles = useMemo(() => createSignInStyles(Palette), [Palette])
-  const [isSigningIn, setIsSigningIn] = useState(false)
+  const [signingInProvider, setSigningInProvider] = useState<"google" | "apple" | null>(null)
+  const isSigningIn = signingInProvider !== null
   const [signInError, setSignInError] = useState<string | null>(null)
   const { data: session, error: sessionError, isPending, refetch: refetchSession } = authClient.useSession()
   const toast = useToast()
+  const nativeWindow = useNativePresentation()
+  const presentationBlocked = isSigningIn || !!nativeWindow
 
   useEffect(() => {
     if (session) {
@@ -44,29 +49,32 @@ export default function SignInScreen() {
   const handleGoogle = async () => {
     if (isSigningIn) return
     setSignInError(null)
-    setIsSigningIn(true)
+    setSigningInProvider("google")
     try {
-      const { error } = await authClient.signIn.social({
+      const { error } = await nativePresentation.run("authentication", () => authClient.signIn.social({
         provider: "google",
         callbackURL: "/(drawer)",
-      })
+      }))
       if (error) toast.error(getAuthErrorMessage(error, "No se pudo iniciar sesión con Google."))
     } catch (error) {
-      toast.error(getAuthErrorMessage(error, "No se pudo iniciar sesión con Google."))
+      if (error instanceof NativePresentationBusyError) toast.info(error.message)
+      else toast.error(getAuthErrorMessage(error, "No se pudo iniciar sesión con Google."))
     } finally {
-      setIsSigningIn(false)
+      setSigningInProvider(null)
     }
   }
 
   const handleApple = async () => {
     if (isSigningIn) return
     setSignInError(null)
-    setIsSigningIn(true)
+    setSigningInProvider("apple")
     try {
-      await signInWithApple()
+      await nativePresentation.run("authentication", signInWithApple)
       await refetchSession()
     } catch (error) {
-      if (isAppleSignInCancelled(error)) {
+      if (error instanceof NativePresentationBusyError) {
+        toast.info(error.message)
+      } else if (isAppleSignInCancelled(error)) {
         toast.info("Se canceló el inicio de sesión con Apple.")
       } else {
         const message = getAuthErrorMessage(error, "No se pudo iniciar sesión con Apple. Inténtalo de nuevo.")
@@ -74,7 +82,7 @@ export default function SignInScreen() {
         toast.error(message)
       }
     } finally {
-      setIsSigningIn(false)
+      setSigningInProvider(null)
     }
   }
 
@@ -100,8 +108,8 @@ export default function SignInScreen() {
       <View style={styles.buttons}>
         <Text style={styles.signInLabel}>Inicia sesión</Text>
         <View style={styles.providerRow}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Continuar con Google" accessibilityState={{ disabled: isSigningIn, busy: isSigningIn }} onPress={handleGoogle} style={[styles.providerButton, isSigningIn && { opacity: 0.6 }]} activeOpacity={0.65} disabled={isSigningIn}>
-            {isSigningIn ? (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Continuar con Google" accessibilityState={{ disabled: presentationBlocked, busy: signingInProvider === "google" }} onPress={handleGoogle} style={[styles.providerButton, presentationBlocked && { opacity: 0.6 }]} activeOpacity={0.65} disabled={presentationBlocked}>
+            {signingInProvider === "google" ? (
               <ActivityIndicator color={Palette.cyan} size="small" />
             ) : (
               <View style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}>
@@ -110,8 +118,8 @@ export default function SignInScreen() {
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Continuar con Apple" accessibilityState={{ disabled: isSigningIn, busy: isSigningIn }} onPress={handleApple} style={[styles.providerButton, isSigningIn && { opacity: 0.6 }]} activeOpacity={0.65} disabled={isSigningIn}>
-            {isSigningIn ? (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Continuar con Apple" accessibilityState={{ disabled: presentationBlocked, busy: signingInProvider === "apple" }} onPress={handleApple} style={[styles.providerButton, presentationBlocked && { opacity: 0.6 }]} activeOpacity={0.65} disabled={presentationBlocked}>
+            {signingInProvider === "apple" ? (
               <ActivityIndicator color={Palette.text} size="small" />
             ) : (
               <View style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}>

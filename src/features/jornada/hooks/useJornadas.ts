@@ -4,6 +4,7 @@ import { jornadaApi, type JornadaPage, type JornadaResponse, type SlotInput } fr
 import { useDivisionScheduleStore } from "@/stores/divisionSchedule"
 import type { InfiniteData } from "@tanstack/react-query"
 import type { RondaPlayoff } from "@/features/ronda-playoff/api/rondasPlayoff"
+import type { Division } from '@/domain/interfaces/league'
 import { insertGeneratedJornada, insertGeneratedJornadaInInfinite, removeJornadaFromInfinite } from "@/features/jornada/jornadaCache"
 
 const KEY = "jornadas"
@@ -107,7 +108,8 @@ export function useDeleteJornada() {
       const remaining = finiteRemaining?.[0] ?? infiniteRemaining?.pages.flatMap((page) => page.rows)[0]
       if (remaining || finite?.length === 1 || infinite?.pages[0]?.total === 1) {
         qc.setQueryData(["last-jornada", divisionId], remaining ?? null)
-        useDivisionScheduleStore.getState().syncSchedule(divisionId, remaining?.fechaInicio, { faseLiga })
+        const initialDate = !remaining ? qc.getQueryData<Division>(['division', divisionId])?.fechaInicio?.split('T')[0] : undefined
+        useDivisionScheduleStore.getState().syncSchedule(divisionId, remaining?.fechaInicio, { faseLiga, ...(initialDate ? { initialDate } : {}) })
       } else {
         qc.invalidateQueries({ queryKey: ["last-jornada", divisionId], exact: true })
       }

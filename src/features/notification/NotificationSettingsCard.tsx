@@ -3,6 +3,7 @@ import { MaterialIcons } from "@expo/vector-icons"
 import { Fonts, Gap, Pad, Radius, usePalette } from "@/constants/theme"
 import { useToast } from "@/shared/components/Toast"
 import { useNotificationPermission } from "./NotificationPermissionProvider"
+import TeamResultsSetting from "./TeamResultsSetting"
 
 export default function NotificationSettingsCard() {
   const Palette = usePalette()
@@ -32,6 +33,7 @@ export default function NotificationSettingsCard() {
           ? "Las notificaciones requieren la app nativa de Tenka con el servicio de notificaciones configurado."
           : "Recibe avisos de jornadas y actualizaciones. Usa “Notificarme” en una división para elegir cuáles seguir; activar el permiso no te suscribe a todas."}
       </Text>
+      {available && enabled && <TeamResultsSetting />}
       {available && !loading ? (
         <TouchableOpacity
           accessibilityRole="button"

@@ -79,12 +79,9 @@ export default function PlayerDetailScreen() {
             <InfoRow icon="sports-soccer" label="Posición" value={formatPosicion(jugador.posicion)} />
             <Divider />
             <InfoRow icon="cake" label="Edad" value={jugador.edad != null ? `${jugador.edad} años` : "No registrada"} muted={jugador.edad == null} />
-            {jugador.telefono ? (
-              <>
-                <Divider />
-                <InfoRow icon="phone" label="Teléfono" value={jugador.telefono} />
-              </>
-            ) : null}
+            <Divider />
+            <InfoRow icon="badge" label="Identidad" value={jugador.telefonoRegistrado && jugador.foto ? "Teléfono registrado · Revisión presencial" : "Pendiente de completar teléfono y foto"} />
+            {jugador.identityUpdatedAt ? <Text style={{ color: Palette.textMuted }}>Foto/datos actualizados: {new Date(jugador.identityUpdatedAt).toLocaleDateString()}. Comprueba que corresponden al jugador presente.</Text> : null}
           </View>
 
           <PlayerAchievementsCard logros={logros} />

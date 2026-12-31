@@ -64,8 +64,8 @@ export default function ParticipacionEditor(props: Props) {
           </View>
           {!readOnly ? (
             <TouchableOpacity disabled={props.disabled || players.length === 0} onPress={() => setPickerSide(side)} style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: Pad.sm, opacity: props.disabled || players.length === 0 ? 0.4 : 1 }}>
-              <MaterialIcons name="person-add" size={18} color={Palette.cyan} />
-              <Text style={{ color: Palette.cyan, fontFamily: Fonts.medium, fontSize: 12 }}>Jugador</Text>
+              <MaterialIcons name="checklist" size={18} color={Palette.cyan} />
+              <Text style={{ color: Palette.cyan, fontFamily: Fonts.medium, fontSize: 12 }}>Pasar asistencia</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -95,6 +95,18 @@ export default function ParticipacionEditor(props: Props) {
   }
 
   const pickerPlayers = pickerSide === "LOCAL" ? props.localPlayers : props.visitorPlayers
+  const selectedCount = props.participaciones.filter((item) => item.ladoMarcador === pickerSide).length
+  const unselectedPlayers = pickerPlayers.filter((player) =>
+    !isParticipant(props.participaciones, pickerSide!, player.id)
+    && !props.suspendidos?.some((row) => row.jugadorId === player.id),
+  )
+  const selectAll = () => {
+    if (!pickerSide || blocked || readOnly || unselectedPlayers.length === 0) return
+    props.onChange([
+      ...props.participaciones,
+      ...unselectedPlayers.map((player) => ({ ladoMarcador: pickerSide, jugadorId: player.id })),
+    ])
+  }
   return (
     <View style={{ gap: Gap.sm, backgroundColor: Palette.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: props.expanded ? Palette.cyan : Palette.border, overflow: "hidden" }}>
       <TouchableOpacity activeOpacity={0.7} onPress={props.onToggle} accessibilityRole="button" accessibilityState={{ expanded: props.expanded }} accessibilityLabel={`Participantes, ${total} registrados`} style={{ flexDirection: "row", alignItems: "center", gap: Gap.md, padding: Pad.base }}>
@@ -118,26 +130,40 @@ export default function ParticipacionEditor(props: Props) {
           {renderSide("VISITANTE", props.visitorName, props.visitorPlayers)}
         </View>
       ) : null}
-      <AppBottomSheetModal visible={pickerSide !== null && props.expanded && !blocked && !readOnly} onClose={() => setPickerSide(null)} title="Registrar asistencia" snapPoints={["60%"]} scrollable={false} stackBehavior="push">
+      <AppBottomSheetModal visible={pickerSide !== null && props.expanded && !blocked && !readOnly} onClose={() => setPickerSide(null)} title="Pasar asistencia" snapPoints={["75%"]} scrollable={false} stackBehavior="push">
         {pickerSide ? <RegistrationTeamHeader side={pickerSide} name={pickerSide === "LOCAL" ? props.localName : props.visitorName} /> : null}
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Gap.sm }}>
+          <Text accessibilityLiveRegion="polite" style={{ flex: 1, color: Palette.textSecondary, fontFamily: Fonts.medium, fontSize: 13, fontVariant: ["tabular-nums"] }}>{selectedCount} de {pickerPlayers.length} seleccionados</Text>
+          <TouchableOpacity accessibilityRole="button" disabled={blocked || readOnly || unselectedPlayers.length === 0} onPress={selectAll} style={{ padding: Pad.sm, minHeight: 44, justifyContent: "center", opacity: blocked || readOnly || unselectedPlayers.length === 0 ? 0.4 : 1 }}>
+            <Text style={{ color: Palette.cyan, fontFamily: Fonts.semiBold, fontSize: 13 }}>Marcar todos</Text>
+          </TouchableOpacity>
+        </View>
+        {pickerPlayers.some((player) => props.suspendidos?.some((row) => row.jugadorId === player.id)) ? <Text style={{ color: Palette.textMuted, fontFamily: Fonts.sans, fontSize: 11 }}>«Marcar todos» omite a los suspendidos.</Text> : null}
         {/* BottomSheetFlatList, no FlatList: dentro de una hoja de @gorhom/bottom-sheet el gesto
             de scroll se lo queda la hoja y la lista no se desplaza. */}
         <BottomSheetFlatList
           style={{ flex: 1 }}
-          data={pickerPlayers.filter((player) => !isParticipant(props.participaciones, pickerSide!, player.id)).sort(compareRegistrationPlayers)}
+          data={[...pickerPlayers].sort(compareRegistrationPlayers)}
+          extraData={props.participaciones}
           keyExtractor={(item) => item.id}
-          ListEmptyComponent={<Text style={{ color: Palette.textMuted, textAlign: "center", padding: Pad.lg }}>No hay más jugadores disponibles.</Text>}
-          renderItem={({ item }) => (
-            <TouchableOpacity disabled={blocked || readOnly} onPress={() => { if (pickerSide && !blocked && !readOnly) { toggle(pickerSide, item.id); setPickerSide(null) } }} style={{ flexDirection: "row", alignItems: "center", gap: Gap.md, padding: Pad.md, borderBottomWidth: 1, borderBottomColor: Palette.border, opacity: blocked || readOnly ? 0.4 : 1 }}>
+          ListEmptyComponent={<Text style={{ color: Palette.textMuted, textAlign: "center", padding: Pad.lg }}>Este equipo no tiene jugadores inscritos en la división.</Text>}
+          renderItem={({ item }) => {
+            const selected = pickerSide != null && isParticipant(props.participaciones, pickerSide, item.id)
+            return (
+            <TouchableOpacity accessibilityRole="checkbox" accessibilityLabel={`${item.dorsal != null ? `Número ${item.dorsal}, ` : ""}${item.nombre}`} accessibilityState={{ checked: selected, disabled: blocked || readOnly }} disabled={blocked || readOnly} onPress={() => { if (pickerSide && !blocked && !readOnly) toggle(pickerSide, item.id) }} style={{ flexDirection: "row", alignItems: "center", gap: Gap.md, padding: Pad.md, borderBottomWidth: 1, borderBottomColor: Palette.border, backgroundColor: selected ? Palette.cyan10 : undefined, opacity: blocked || readOnly ? 0.4 : 1 }}>
               <View style={{ flex: 1 }}>
                 <RegistrationPlayerIdentity player={item} />
                 {props.suspendidos?.some((row) => row.jugadorId === item.id) ? <Text style={{ color: Palette.danger, fontFamily: Fonts.semiBold, fontSize: 11 }}>Suspendido: fue expulsado en el partido anterior</Text> : null}
                 {(() => { const jugados = partidosDe(item.id); if (jugados == null) return null; const alcanza = jugados >= minimo; return <Text style={{ color: alcanza ? Palette.textMuted : Palette.danger, fontFamily: Fonts.sans, fontSize: 11, marginTop: 2 }}>{alcanza ? `${jugados} partidos` : `Solo ${jugados} de ${minimo} partidos`}</Text> })()}
               </View>
-              <MaterialIcons name="add-circle-outline" size={21} color={Palette.cyan} />
+              <MaterialIcons name={selected ? "check-box" : "check-box-outline-blank"} size={24} color={selected ? Palette.cyan : Palette.textMuted} />
             </TouchableOpacity>
-          )}
+            )
+          }}
         />
+        <TouchableOpacity accessibilityRole="button" onPress={() => setPickerSide(null)} style={{ minHeight: 48, padding: Pad.md, alignItems: "center", justifyContent: "center", borderRadius: Radius.lg, backgroundColor: Palette.cyan }}>
+          <Text style={{ color: Palette.onAccent, fontFamily: Fonts.semiBold, fontSize: 14 }}>Listo</Text>
+        </TouchableOpacity>
       </AppBottomSheetModal>
     </View>
   )

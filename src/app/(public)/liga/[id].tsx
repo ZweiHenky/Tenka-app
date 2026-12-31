@@ -4,7 +4,7 @@ import { View, Text, TouchableOpacity, Image, ActivityIndicator, Linking, Share 
 import { LinearGradient } from "expo-linear-gradient"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { BottomSheetBackdrop, BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import PullToRefresh from "@/shared/components/PullToRefresh"
 import AdBanner from "@/features/ads/AdBanner"
 import LoadingScreen from "@/shared/components/LoadingScreen"
@@ -15,10 +15,10 @@ import { TabBar } from "@/shared/components/TabBar"
 import { useLocalSearchParams, useRouter, useIsFocused } from "expo-router"
 import { useTourGuide } from "@wrack/react-native-tour-guide"
 import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
-import { googleMapsUrl } from "@/shared/utils/maps-url"
+import { openMap } from "@/shared/utils/open-map"
 import { FontAwesome6, MaterialIcons } from "@expo/vector-icons"
 import { Radius, Pad, Gap, usePalette, Fonts, type ThemePalette } from "@/constants/theme"
-import { useLeague } from "@/features/league/hooks/useLeagues"
+import { usePublicLeague } from "@/features/league/hooks/usePublicLeague"
 import { useDivisionEquipos } from "@/features/division-equipo/hooks/useDivisionEquipo"
 import { useJornadasInfinitas } from "@/features/jornada/hooks/useJornadasInfinitas"
 import { useTablaPosiciones } from "@/features/tabla-posicion/hooks/useTablaPosiciones"
@@ -28,7 +28,7 @@ import { useRondasPlayoff } from "@/features/ronda-playoff/hooks/useRondasPlayof
 import { useDivisionCampeon } from "@/features/division-campeon/hooks/useDivisionCampeon"
 import CampeonBanner from "@/features/division-campeon/components/CampeonBanner"
 import BracketView from "@/features/ronda-playoff/components/BracketView"
-import type { JornadaResponse } from "@/features/jornada/api/jornadas"
+import { jornadaApi, type JornadaResponse } from "@/features/jornada/api/jornadas"
 import { useLigaFavoritaStore } from "@/stores/ligaFavoritaStore"
 import { useDivisionNotificationStore } from "@/stores/divisionNotificationStore"
 import { useToast } from "@/shared/components/Toast"
@@ -82,20 +82,14 @@ function estadoColor(nombre: string | undefined, Palette: ThemePalette): string 
   }
 }
 
-function whatsappUrl(phone: string, leagueName: string): string | null {
-  const digits = phone.replace(/\D/g, "")
-  if (!digits) return null
-  const text = encodeURIComponent(`Hola, me interesa la liga ${leagueName}`)
-  return `https://wa.me/${digits}?text=${text}`
-}
-
 export default function PublicLeagueScreen() {
   const { opportunity } = useAds()
   const Palette = usePalette()
-  const { id, divisionId: initialDiv, tab: initialTab } = useLocalSearchParams<{
+  const { id, divisionId: initialDiv, tab: initialTab, jornadaId: initialJornada } = useLocalSearchParams<{
     id: string
     divisionId?: string
     tab?: PublicDivisionTab
+    jornadaId?: string
   }>()
   const router = useRouter()
   const toggleFav = useLigaFavoritaStore((s) => s.toggle)
@@ -104,7 +98,7 @@ export default function PublicLeagueScreen() {
   const [subscribing, setSubscribing] = useState<string | null>(null)
   const toggleSub = useDivisionNotificationStore((s) => s.toggle)
   const subscriptions = useDivisionNotificationStore((s) => s.subscriptions)
-  const { data: league, isLoading, error: leagueError, refetch: refetchLeague } = useLeague(id!)
+  const { data: league, isLoading, isFetching: leagueFetching, error: leagueError, refetch: refetchLeague } = usePublicLeague(id!)
   const toast = useToast()
   const openRoute = useHistoryAwareNavigation()
 
@@ -150,8 +144,6 @@ export default function PublicLeagueScreen() {
   const isFocused = useIsFocused()
   const { startTour } = useTourGuide()
 
-  const publicOwnerPhone = league?.user?.showPhoneInPublicLeague ? league.user.phoneNumber : null
-  const ownerWhatsappUrl = publicOwnerPhone && league ? whatsappUrl(publicOwnerPhone, league.nombre) : null
   const ubicacionNombre = league?.ubicacion?.nombreCompleto ?? null
 
   const divisiones = league?.divisiones ?? []
@@ -222,6 +214,16 @@ export default function PublicLeagueScreen() {
     jornadaId: string
   } | null>(null)
   const [fetchingNext, setFetchingNext] = useState(false)
+  const target = initialDiv === currentDivisionId && initialJornada && /^[\w-]{1,128}$/.test(initialJornada)
+    && !jornadaSelection && activeTab === "horario" ? initialJornada : undefined
+  const loadedTarget = jornadas.find((j) => j.id === target)
+  // An older result can be outside the first page. Fetch it directly without paging through the season.
+  const linked = useQuery({
+    queryKey: ["linked-jornada", currentDivisionId, target],
+    queryFn: () => jornadaApi.getById(target!),
+    enabled: isFocused && !!target && !!data && !loadedTarget, retry: false, staleTime: 0,
+  })
+  const olderJornada = target && !loadedTarget && linked.data?.divisionId === currentDivisionId ? linked.data : undefined
 
   const defaultJornada = jornadas.find((j) =>
     j.partidos?.some((p) => p.estado !== "FINALIZADO")
@@ -229,7 +231,7 @@ export default function PublicLeagueScreen() {
   const selectedJornadaId = jornadaSelection?.divisionId === currentDivisionId
     && jornadas.some((j) => j.id === jornadaSelection.jornadaId)
     ? jornadaSelection.jornadaId
-    : defaultJornada?.id ?? null
+    : loadedTarget?.id ?? defaultJornada?.id ?? null
   const selectJornada = (jornadaId: string) => {
     if (!currentDivisionId) return
     setJornadaSelection({ divisionId: currentDivisionId, jornadaId })
@@ -457,7 +459,9 @@ export default function PublicLeagueScreen() {
     <View style={{ gap: Gap.md }}>
       <Text style={{ fontSize: 11, color: Palette.textMuted, fontFamily: Fonts.sans, textTransform: "uppercase", letterSpacing: 0.5 }}>Dirección</Text>
       <TouchableOpacity
-        onPress={() => Linking.openURL(googleMapsUrl(league?.ubicacion, ubicacionNombre))}
+        accessibilityRole="link"
+        accessibilityLabel={`Cómo llegar a ${ubicacionNombre}`}
+        onPress={() => openMap(league?.ubicacion, ubicacionNombre)}
         style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm, backgroundColor: Palette.surface, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, padding: Pad.base }}
       >
         <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: Palette.cyan10, alignItems: "center", justifyContent: "center" }}>
@@ -625,15 +629,19 @@ export default function PublicLeagueScreen() {
         <View style={{ position: "relative", zIndex: 10 }}>
           <TouchableOpacity
             ref={divisionRef}
+            accessibilityRole="button"
+            accessibilityLabel={currentDivision ? `División: ${divisionLabel(currentDivision)}` : leagueFetching ? "Actualizando divisiones" : "Sin divisiones publicadas"}
+            accessibilityState={{ disabled: divisiones.length < 2, expanded: pickerOpen && divisiones.length > 1 }}
+            disabled={divisiones.length < 2}
             activeOpacity={0.7}
             onPress={() => setPickerOpen((prev) => !prev)}
             style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: Palette.surface, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.borderActive, paddingHorizontal: Pad.base, paddingVertical: Pad.md }}
           >
-            <Text numberOfLines={1} style={{ color: Palette.text, fontSize: 15, fontFamily: Fonts.medium, flex: 1 }}>{currentDivision ? divisionLabel(currentDivision) : "Seleccionar"}</Text>
-            <MaterialIcons name={pickerOpen ? "expand-less" : "expand-more"} size={22} color={Palette.cyan} />
+            <Text numberOfLines={1} style={{ color: Palette.text, fontSize: 15, fontFamily: Fonts.medium, flex: 1 }}>{currentDivision ? divisionLabel(currentDivision) : leagueFetching ? "Actualizando divisiones…" : "Sin divisiones publicadas"}</Text>
+            {!currentDivision && leagueFetching ? <ActivityIndicator size="small" color={Palette.cyan} /> : divisiones.length > 1 ? <MaterialIcons name={pickerOpen ? "expand-less" : "expand-more"} size={22} color={Palette.cyan} /> : null}
           </TouchableOpacity>
 
-          {pickerOpen ? (
+          {pickerOpen && divisiones.length > 1 ? (
             <View style={{ position: "absolute", top: "100%", left: 0, right: 0, marginTop: Gap.sm, backgroundColor: Palette.dark, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, overflow: "hidden", elevation: 8, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 }}>
               {divisiones.map((d) => (
                 <TouchableOpacity
@@ -761,27 +769,13 @@ export default function PublicLeagueScreen() {
           <MaterialIcons name="support-agent" size={18} color={Palette.cyan} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: Palette.text, fontSize: 16, fontFamily: Fonts.display }}>Contacto</Text>
+          <Text style={{ color: Palette.text, fontSize: 16, fontFamily: Fonts.display }}>Organizador</Text>
           <Text style={{ color: Palette.textSecondary, fontSize: 12, fontFamily: Fonts.sans }}>
-            {league?.user?.name ? `Organizador: ${league.user.name}` : "Contacta al organizador de la liga"}
+            {league?.user?.name ?? "Organizador de la liga"}
           </Text>
         </View>
       </View>
 
-      {ownerWhatsappUrl ? (
-        <TouchableOpacity
-          activeOpacity={0.75}
-          onPress={() => Linking.openURL(ownerWhatsappUrl)}
-          style={{ backgroundColor: Palette.success, borderRadius: Radius.md, paddingVertical: Pad.md, paddingHorizontal: Pad.base, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Gap.sm }}
-        >
-          <MaterialIcons name="chat" size={18} color={Palette.onAccent} />
-          <Text style={{ color: Palette.onAccent, fontSize: 15, fontFamily: Fonts.semiBold }}>Enviar WhatsApp</Text>
-        </TouchableOpacity>
-      ) : (
-        <Text style={{ color: Palette.textMuted, fontSize: 13, fontFamily: Fonts.sans, lineHeight: 18 }}>
-          El organizador no publicó un número de contacto para esta liga.
-        </Text>
-      )}
     </View>
   )
 
@@ -975,10 +969,18 @@ export default function PublicLeagueScreen() {
           ) : null}
           {activeTab === "horario" ? (
             <View style={{ gap: Gap.md }}>
-              {jornadasLoading ? (
+              {jornadasLoading || linked.isLoading ? (
                 <ActivityIndicator size="large" color={Palette.cyan} />
               ) : jornadasError ? (
                 <ErrorState message={(jornadasError as Error).message} onRetry={() => refetchJornadas()} />
+              ) : olderJornada ? (
+                <>
+                  <TouchableOpacity accessibilityRole="button" onPress={() => defaultJornada && selectJornada(defaultJornada.id)}
+                    style={{ padding: Pad.base }}>
+                    <Text style={{ color: Palette.cyan, fontFamily: Fonts.semiBold }}>Ver todas las jornadas</Text>
+                  </TouchableOpacity>
+                  {renderJornada({ item: olderJornada })}
+                </>
               ) : jornadas.length === 0 ? (
                 <EmptyState message="Sin jornadas registradas" icon="calendar-month" />
               ) : (

@@ -16,6 +16,7 @@ const insets = { top: 39, bottom: 24 }
 describe("tourConfig", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.setItem.mockResolvedValue(undefined)
   })
 
   /**
@@ -41,6 +42,10 @@ describe("tourConfig", () => {
 
     expect(config.insets).not.toHaveProperty("left")
     expect(config.extraInsets).not.toHaveProperty("left")
+  })
+
+  it("permite salir tocando el fondo si el objetivo no se puede medir", () => {
+    expect(tourConfig({ tourId: "t", insets }).defaultBackdropBehavior).toBe("dismiss")
   })
 
   /** Varias pantallas pasan solo el offset; agruparlos en un spread condicional lo perdía. */

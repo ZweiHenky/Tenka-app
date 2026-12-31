@@ -26,7 +26,7 @@ const notificationRoutes: { pattern: RegExp; pathname: NotificationPathname; par
   { pattern: new RegExp(`^/(?:\\(drawer\\)/)?leagues/${SEGMENT}/divisions/${SEGMENT}/partidos/${SEGMENT}$`), pathname: "/(drawer)/leagues/[id]/divisions/[divisionId]/partidos/[partidoId]", paramNames: ["id", "divisionId", "partidoId"] },
 ]
 
-export function parseNotificationHref(value: unknown): Href | null {
+export function parseNotificationHref(value: unknown, resultJornadaId?: unknown): Href | null {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || value.includes("#")) return null
 
   const queryIndex = value.indexOf("?")
@@ -51,6 +51,9 @@ export function parseNotificationHref(value: unknown): Href | null {
         const tab = searchParams.get("tab")
         if (divisionId) params.divisionId = divisionId
         if (tab) params.tab = tab
+        if (divisionId && tab === "horario" && typeof resultJornadaId === "string" && /^[\w-]{1,128}$/.test(resultJornadaId)) {
+          params.jornadaId = resultJornadaId
+        }
       } else if (query) {
         return null
       }

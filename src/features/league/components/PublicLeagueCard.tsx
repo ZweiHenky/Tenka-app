@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { View, Text, TouchableOpacity, Image, Linking, StyleSheet } from "react-native"
+import { View, Text, TouchableOpacity, Image, StyleSheet } from "react-native"
 import { router } from "expo-router"
 import { LinearGradient } from "expo-linear-gradient"
 import { MaterialIcons } from "@expo/vector-icons"
@@ -12,7 +12,7 @@ import { formatDiasCortos } from "@/features/division/utils/divisionDays"
 import { divisionLabel } from "@/features/division/utils/division-label"
 import { formatDistance } from "@/features/league/utils/format-distance"
 import { useNavGuard } from "@/shared/hooks/useNavGuard"
-import { googleMapsUrl } from "@/shared/utils/maps-url"
+import { openMap } from "@/shared/utils/open-map"
 
 interface Props {
   league: PublicLeagueListDto
@@ -124,7 +124,7 @@ export default function PublicLeagueCard({ league, ubicacionTexto }: Props) {
           {address ? (
             <TouchableOpacity
               accessibilityRole="link" accessibilityLabel={`Cómo llegar a ${league.nombre}`}
-              onPress={() => Linking.openURL(googleMapsUrl(league.ubicacion, address))} style={styles.mapsAction}
+              onPress={() => openMap(league.ubicacion, address)} style={styles.mapsAction}
             >
               <MaterialIcons name="directions" size={18} color={Palette.cyan} />
               <Text style={styles.mapsActionText}>Cómo llegar</Text>

@@ -5,9 +5,12 @@ const mocks = vi.hoisted(() => ({
   requestInfoUpdate: vi.fn(), showPrivacyOptionsForm: vi.fn(), create: vi.fn(),
   listeners: new Map<string, Set<() => void>>(), appState: { currentState: "active" },
   constants: { executionEnvironment: "bare" },
+  platform: { OS: "android" },
+  enabled: true,
 }))
+vi.mock("./config", () => ({ get ADS_ENABLED() { return mocks.enabled } }))
 vi.mock("expo-constants", () => ({ default: mocks.constants, ExecutionEnvironment: { StoreClient: "storeClient" } }))
-vi.mock("react-native", () => ({ AppState: mocks.appState }))
+vi.mock("react-native", () => ({ AppState: mocks.appState, Platform: mocks.platform }))
 vi.mock("react-native-google-mobile-ads", () => ({
   default: () => ({ initialize: mocks.initialize }),
   AdsConsent: { gatherConsent: mocks.gatherConsent, requestInfoUpdate: mocks.requestInfoUpdate, showPrivacyOptionsForm: mocks.showPrivacyOptionsForm },
@@ -21,6 +24,7 @@ function emit(event: string) { [...(mocks.listeners.get(event) ?? [])].forEach((
 beforeEach(() => {
   vi.resetModules()
   vi.clearAllMocks()
+  mocks.enabled = true
   mocks.listeners.clear()
   mocks.constants.executionEnvironment = "bare"
   mocks.appState.currentState = "active"
@@ -38,10 +42,32 @@ beforeEach(() => {
   }))
 })
 
-describe("Android native ad lifecycle", () => {
+describe.each(["android", "ios"])("%s native ad lifecycle", (platform) => {
+  beforeEach(() => { mocks.platform.OS = platform })
+
+  it("keeps native consent, privacy and initialization off when ads are disabled", async () => {
+    mocks.enabled = false
+    const native = await import("./native.native")
+    expect(await native.initializeAds()).toBeNull()
+    await native.openAdPrivacy()
+    expect(mocks.gatherConsent).not.toHaveBeenCalled()
+    expect(mocks.initialize).not.toHaveBeenCalled()
+    expect(mocks.requestInfoUpdate).not.toHaveBeenCalled()
+    expect(mocks.showPrivacyOptionsForm).not.toHaveBeenCalled()
+  })
+
+  it("selects the live interstitial for the current platform", async () => {
+    const native = await import("./native.native")
+    const sdk = (await native.initializeAds())!
+    native.prepareInterstitial(sdk, true)
+    expect(mocks.create).toHaveBeenCalledWith(platform === "ios"
+      ? "ca-app-pub-3582580400603793/9532586995"
+      : "ca-app-pub-3582580400603793/9958797718")
+    expect(mocks.gatherConsent.mock.invocationCallOrder[0]).toBeLessThan(mocks.initialize.mock.invocationCallOrder[0])
+  })
   it("never initializes or requests inventory without consent", async () => {
     mocks.gatherConsent.mockResolvedValue({ canRequestAds: false })
-    const native = await import("./native.android")
+    const native = await import("./native.native")
     expect(await native.initializeAds()).toBeNull()
     expect(mocks.initialize).not.toHaveBeenCalled()
     expect(mocks.create).not.toHaveBeenCalled()
@@ -49,13 +75,13 @@ describe("Android native ad lifecycle", () => {
 
   it("does not load the native SDK in Expo Go", async () => {
     mocks.constants.executionEnvironment = "storeClient"
-    const native = await import("./native.android")
+    const native = await import("./native.native")
     expect(await native.initializeAds()).toBeNull()
     expect(mocks.gatherConsent).not.toHaveBeenCalled()
   })
 
   it("does not replay an opportunity when inventory eventually loads", async () => {
-    const native = await import("./native.android")
+    const native = await import("./native.native")
     const sdk = (await native.initializeAds())!
     native.prepareInterstitial(sdk, false)
     const opened = vi.fn()
@@ -67,7 +93,7 @@ describe("Android native ad lifecycle", () => {
   })
 
   it("serializes fullscreen shows, waits for closure, counts actual opens and destroys inventory", async () => {
-    const native = await import("./native.android")
+    const native = await import("./native.native")
     const sdk = (await native.initializeAds())!
     native.prepareInterstitial(sdk, false)
     emit("loaded")
@@ -86,7 +112,7 @@ describe("Android native ad lifecycle", () => {
   })
 
   it("keeps navigation usable after native show rejection and skips background presentation", async () => {
-    const native = await import("./native.android")
+    const native = await import("./native.native")
     const sdk = (await native.initializeAds())!
     native.prepareInterstitial(sdk, false)
     emit("loaded")
@@ -100,7 +126,7 @@ describe("Android native ad lifecycle", () => {
   })
 
   it("rechecks consent and retires loaded inventory after privacy options change", async () => {
-    const native = await import("./native.android")
+    const native = await import("./native.native")
     const sdk = (await native.initializeAds())!
     native.prepareInterstitial(sdk, false)
     emit("loaded")

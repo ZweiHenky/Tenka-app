@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { onLeagueClock } from "./league-clock"
 import { applyAutomaticCourtAssignments, halfOpenOverlaps, isCourtOccupiedForSlot, planCourtAssignments } from "./planner"
 
 const slot = (id: string, horaInicio: string, horaFin: string, canchaId?: string) => ({
@@ -19,6 +20,19 @@ const occupancy = (id: string, canchaId: string, horaInicio: string, horaFin: st
 })
 
 describe("court assignment planner", () => {
+  it("detecta reservas en el día y la hora de la liga aunque en UTC ya sea mañana", () => {
+    const reservation = {
+      ...occupancy("other", "c1", "20:00", "21:00"),
+      fecha: "2026-08-04T02:00:00Z", fechaFin: "2026-08-04T03:00:00Z",
+    }
+    const data = onLeagueClock({
+      mode: "SINGLE", canchas: [], ocupaciones: [reservation], asignaciones: {},
+      ligaId: "league", inicio: "", fin: "", partidosSinCancha: [],
+    }, "America/Mexico_City")
+    expect(isCourtOccupiedForSlot(slot("a", "20:00", "21:00"), undefined, data, [])).toBe(true)
+    expect(isCourtOccupiedForSlot(slot("b", "21:00", "22:00"), undefined, data, [])).toBe(false)
+    expect(reservation.fecha).toBe("2026-08-04T02:00:00Z")
+  })
   it("uses half-open intervals", () => {
     expect(halfOpenOverlaps({ start: 1, end: 2 }, { start: 2, end: 3 })).toBe(false)
     expect(halfOpenOverlaps({ start: 1, end: 3 }, { start: 2, end: 4 })).toBe(true)

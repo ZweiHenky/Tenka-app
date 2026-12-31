@@ -9,6 +9,8 @@ import { activateNotificationPermission, shouldInviteNotifications, type Notific
 import ConfirmationModal from "@/shared/components/ConfirmationModal"
 import { useToast } from "@/shared/components/Toast"
 import { useBlockAds } from "@/features/ads/context"
+import { useNativePresentation } from "@/shared/hooks/useNativePresentation"
+import { nativePresentation } from "@/shared/utils/native-presentation"
 
 const INTRO_KEY = "notification-permission-intro-v1"
 
@@ -51,8 +53,9 @@ export function NotificationPermissionProvider({ children }: { children: ReactNo
   const revision = useRef(0)
   const pathname = usePathname()
   const { isActive: tourActive } = useTourGuide()
+  const nativeWindow = useNativePresentation()
   const toast = useToast()
-  useBlockAds(intro === "visible" || busy)
+  useBlockAds(intro === "loading" || (pathname === "/" && intro !== "done") || busy)
 
   const rememberIntro = useCallback(() => {
     void AsyncStorage.setItem(INTRO_KEY, "seen").catch(() => {
@@ -113,13 +116,13 @@ export function NotificationPermissionProvider({ children }: { children: ReactNo
   }, [refresh])
 
   useEffect(() => {
-    if (intro !== "pending" || pathname !== "/" || !active || tourActive) return
+    if (intro !== "pending" || pathname !== "/" || !active || tourActive || nativeWindow) return
     const timer = setTimeout(() => {
       setIntro(state?.granted ? "done" : "visible")
       rememberIntro()
     }, 600)
     return () => clearTimeout(timer)
-  }, [intro, pathname, active, tourActive, state?.granted, rememberIntro])
+  }, [intro, pathname, active, tourActive, nativeWindow, state?.granted, rememberIntro])
 
   const activate = useCallback(async () => {
     if (busyRef.current || !initializeOneSignal()) return
@@ -130,7 +133,7 @@ export function NotificationPermissionProvider({ children }: { children: ReactNo
     try {
       // Let the explanatory modal dismiss before presenting the native permission dialog.
       await new Promise<void>((resolve) => setTimeout(resolve, 350))
-      const result = await activateNotificationPermission({
+      const result = await nativePresentation.run("notifications", () => activateNotificationPermission({
         getState: readPermission,
         requestPermission: () => OneSignal.Notifications.requestPermission(false),
         openSettings: () => {
@@ -138,7 +141,7 @@ export function NotificationPermissionProvider({ children }: { children: ReactNo
           return Linking.openSettings()
         },
         optIn: () => OneSignal.User.pushSubscription.optIn(),
-      })
+      }))
       if (result !== "settings") optInOnReturn.current = false
       await refresh()
       if (result === "denied") toast.info("Puedes activar las notificaciones después desde Configuración.")
@@ -152,10 +155,10 @@ export function NotificationPermissionProvider({ children }: { children: ReactNo
   }, [refresh, rememberIntro, toast])
 
   return (
-    <Context.Provider value={{ available, state, error, busy, blockHomeTour: intro !== "done" || busy, refresh, activate }}>
+    <Context.Provider value={{ available, state, error, busy, blockHomeTour: intro !== "done" || busy || !!nativeWindow, refresh, activate }}>
       {children}
       <ConfirmationModal
-        visible={intro === "visible" && pathname === "/" && active && !tourActive}
+        visible={intro === "visible" && pathname === "/" && active && !tourActive && !nativeWindow}
         title="Activa las notificaciones"
         message="Recibe avisos de jornadas y actualizaciones de las divisiones que sigues. Puedes cambiar el permiso después en Configuración."
         confirmLabel="Activar notificaciones"

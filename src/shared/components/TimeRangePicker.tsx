@@ -2,6 +2,7 @@ import { useState } from "react"
 import { View, Text, TouchableOpacity, Keyboard } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
 import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
+import { formControlStyle } from "@/constants/forms"
 import {
   calculateTimeRangeCapacity,
   parseTimeRanges,
@@ -123,7 +124,7 @@ export function TimeRangePicker({ value, onChange, matchDuration, breakDuration 
     <View style={{ gap: Gap.sm }}>
       {ranges.map((range, i) => (
         <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: Gap.sm }}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Editar rango de ${range.start} a ${range.end}`} onPress={() => openPickerForIndex(i)} style={{ flex: 1, minHeight: 48, flexDirection: "row", alignItems: "center", backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, paddingHorizontal: Pad.md, paddingVertical: Pad.sm, gap: Gap.sm }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Editar rango de ${range.start} a ${range.end}`} onPress={() => openPickerForIndex(i)} style={{ ...formControlStyle(Palette), flex: 1, flexDirection: "row", alignItems: "center", paddingVertical: Pad.sm, gap: Gap.sm }}>
             <MaterialIcons name="access-time" size={20} color={Palette.cyan} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontSize: 14, fontFamily: Fonts.sans, color: Palette.text }}>{range.start} - {range.end}</Text>

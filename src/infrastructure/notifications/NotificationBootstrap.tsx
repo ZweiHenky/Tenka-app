@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { router } from "expo-router"
+import { useQueryClient } from "@tanstack/react-query"
 import { OneSignal } from "react-native-onesignal"
 import type { PushSubscriptionChangedState, UserChangedState } from "react-native-onesignal"
 import { authClient } from "@/infrastructure/auth/client"
@@ -25,6 +26,7 @@ async function syncCurrentFollows(follows: { divisionId: string }[], userIdentit
 }
 
 export function NotificationBootstrap() {
+  const client = useQueryClient()
   const { data: session, error: sessionError, isPending } = authClient.useSession()
   const subscriptions = useDivisionNotificationStore((s) => s.subscriptions)
   const subscriptionsRef = useRef(subscriptions)
@@ -116,15 +118,23 @@ export function NotificationBootstrap() {
     if (!sdkReady) return
 
     const onClick = (event: any) => {
-      const href = parseNotificationHref(event?.notification?.additionalData?.url)
-      if (href) router.navigate(href, { withAnchor: true })
+      const data = event?.notification?.additionalData
+      const result = data?.type === "match_result"
+      const href = parseNotificationHref(data?.url, result ? data.jornadaId : undefined)
+      if (!href) return
+      if (result && typeof data.divisionId === "string") {
+        for (const key of ["jornadas-infinitas", "rondas-playoff", "tabla-posiciones"]) {
+          void client.invalidateQueries({ queryKey: [key, data.divisionId] })
+        }
+        router.push(href, { withAnchor: true })
+      } else router.navigate(href, { withAnchor: true })
     }
 
     OneSignal.Notifications.addEventListener("click", onClick)
     return () => {
       OneSignal.Notifications.removeEventListener("click", onClick)
     }
-  }, [sdkReady])
+  }, [sdkReady, client])
 
   return null
 }

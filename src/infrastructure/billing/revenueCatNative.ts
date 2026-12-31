@@ -8,9 +8,13 @@ import { env } from "@/infrastructure/config/env"
 import { revenueCatApiKeyForPlatform, revenueCatLogLevel } from "./revenueCatConfig"
 import { createRevenueCatRuntime, RevenueCatRuntimeError, type RevenueCatGateway } from "./revenueCatRuntime"
 import type { BillingPackageSelection } from "./revenueCatPackage"
+import { logRevenueCatMessage } from "./purchaseCancellation"
 
 const gateway: RevenueCatGateway = {
-  setLogLevel: (level) => Purchases.setLogLevel(level === "DEBUG" ? LOG_LEVEL.DEBUG : LOG_LEVEL.WARN),
+  setLogLevel: (level) => {
+    Purchases.setLogHandler(logRevenueCatMessage)
+    return Purchases.setLogLevel(level === "DEBUG" ? LOG_LEVEL.DEBUG : LOG_LEVEL.WARN)
+  },
   isConfigured: () => Purchases.isConfigured(),
   configure: (configuration) => Purchases.configure(configuration),
   getAppUserID: () => Purchases.getAppUserID(),

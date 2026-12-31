@@ -2,6 +2,7 @@ import { useState } from "react"
 import { View, Text, TouchableOpacity } from "react-native"
 import { MaterialIcons } from "@expo/vector-icons"
 import { Radius, Pad, Gap, usePalette } from "@/constants/theme"
+import { formControlStyle, FormType } from "@/constants/forms"
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet"
 import AppBottomSheetModal from "./AppBottomSheetModal"
 
@@ -49,10 +50,12 @@ export function DatePicker({ value, onChange }: Props) {
     <>
       <TouchableOpacity
         onPress={openPicker}
-        style={{ flexDirection: "row", alignItems: "center", backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: value ? Palette.borderActive : Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, gap: Gap.sm }}
+        accessibilityRole="button"
+        accessibilityLabel={`Fecha: ${label}`}
+        style={{ ...formControlStyle(Palette, { active: open }), flexDirection: "row", alignItems: "center", paddingVertical: Pad.md, gap: Gap.sm }}
       >
         <MaterialIcons name="calendar-today" size={20} color={Palette.cyan} />
-        <Text style={{ flex: 1, fontSize: 15, color: value ? Palette.text : Palette.textMuted }}>{label}</Text>
+        <Text style={{ ...FormType.input, flex: 1, color: value ? Palette.text : Palette.textMuted }}>{label}</Text>
         <MaterialIcons name="edit" size={18} color={Palette.textSecondary} />
       </TouchableOpacity>
 

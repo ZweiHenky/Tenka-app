@@ -43,7 +43,7 @@ export function divisionWriteCommitted(
   )
   // La fecha vuelve como instante ISO, así que se compara por prefijo y no con `===`.
   const fechaCoincide = data.fechaInicio === undefined
-    || division.fechaInicio?.startsWith(data.fechaInicio) === true
+    || (data.fechaInicio === null ? division.fechaInicio === null : division.fechaInicio?.startsWith(data.fechaInicio) === true)
   // Un arreglo con `===` siempre diría "distinto"; omitirlo daría por guardado un cambio de
   // horarios por cancha que quizá no llegó.
   const canchasCoinciden = data.horariosPorCancha === undefined

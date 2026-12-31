@@ -1,4 +1,4 @@
-import { create } from "axios"
+import { create, isCancel } from "axios"
 import { authClient } from "@/infrastructure/auth/client"
 import { env } from "@/infrastructure/config/env"
 import { enrichRateLimitError } from "@/infrastructure/api/rate-limit"
@@ -94,7 +94,7 @@ function createClient({ withSession }: { withSession: boolean }) {
       const code = error.response?.data?.code
       if (typeof code === "string") error.apiCode = code
       if (error.response?.data?.details !== undefined) error.apiDetails = error.response.data.details
-      if (!error.response) await logTransportError(error)
+      if (!error.response && !isCancel(error) && error.code !== "ERR_CANCELED") await logTransportError(error)
       return Promise.reject(error)
     },
   )

@@ -1,10 +1,14 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react"
-import { View, Text, TextInput, TouchableOpacity, Image, ActivityIndicator, BackHandler, Keyboard } from "react-native"
+import { View, BackHandler, Keyboard } from "react-native"
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller"
 import { useLocalSearchParams, router, useNavigation } from "expo-router"
 import type { NavigationAction } from "expo-router/build/react-navigation"
 import * as ImagePicker from "expo-image-picker"
-import { Radius, Pad, Gap, usePalette, Fonts } from "@/constants/theme"
+import { Pad, Gap, usePalette, MaxContentWidth } from "@/constants/theme"
+import FormTextField from "@/shared/components/FormTextField"
+import FormSection from "@/shared/components/FormSection"
+import FormImagePicker from "@/shared/components/FormImagePicker"
+import FormSaveBar from "@/shared/components/FormSaveBar"
 import { useTeam, useCreateTeam, useUpdateTeam } from "@/features/team/hooks/useTeams"
 import { uploadToCloudinary } from "@/infrastructure/cloudinary/upload"
 import { api } from "@/infrastructure/api/client"
@@ -45,6 +49,8 @@ function TeamFormContent({ teamId, userId, isEdit, team }: FormContentProps) {
   }))
   const [pickedLogo, setPickedLogo] = useState<{ uri: string; fileSize: number | null; mimeType: string | null } | null>(null)
   const [saving, setSaving] = useState(false)
+  const [footerHeight, setFooterHeight] = useState(88)
+  const [nombreError, setNombreError] = useState("")
   const [showDiscard, setShowDiscard] = useState(false)
   const navigation = useNavigation()
   const pendingActionRef = useRef<NavigationAction | null>(null)
@@ -70,7 +76,8 @@ function TeamFormContent({ teamId, userId, isEdit, team }: FormContentProps) {
   }
 
   const handleSave = async () => {
-    if (!form.nombre.trim() || savingRef.current) { if (!form.nombre.trim()) toast.error("El nombre del equipo es obligatorio"); return }
+    if (savingRef.current) return
+    if (!form.nombre.trim()) { setNombreError("El nombre del equipo es obligatorio"); return }
 
     let logoAssetId = ""
     savingRef.current = true
@@ -133,55 +140,17 @@ function TeamFormContent({ teamId, userId, isEdit, team }: FormContentProps) {
       <CustomHeader title={isEdit ? "Editar equipo" : "Nuevo equipo"} onBack={handleBack} />
       <KeyboardAwareScrollView
         keyboardShouldPersistTaps="handled"
-        bottomOffset={24}
-        contentContainerStyle={{ gap: Gap.md, padding: Pad.base, paddingBottom: 48 }}
+        bottomOffset={footerHeight + Pad.base}
+        contentContainerStyle={{ padding: Pad.base, paddingBottom: footerHeight + Pad.xl, alignItems: "center" }}
       >
-        <View style={{ backgroundColor: Palette.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Palette.border, overflow: "hidden" }}>
-          <View style={{ backgroundColor: Palette.cyan10, borderBottomWidth: 1, borderBottomColor: Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.sm }}>
-            <Text style={{ fontSize: 13, fontFamily: Fonts.semiBold, color: Palette.cyan }}>Información del equipo</Text>
-          </View>
-          <View style={{ padding: Pad.base, gap: Gap.md }}>
-            <View>
-              <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary, marginBottom: 4 }}>Nombre *</Text>
-              <TextInput
-                style={{ backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, paddingHorizontal: Pad.base, paddingVertical: Pad.md, fontSize: 15, color: Palette.text }}
-                placeholder="Ej: Dragones FC"
-                placeholderTextColor={Palette.textMuted}
-                value={form.nombre}
-                onChangeText={(v) => setForm((p) => ({ ...p, nombre: v }))}
-                maxLength={20}
-              />
-            </View>
-            <View>
-              <Text style={{ fontSize: 13, fontFamily: Fonts.medium, color: Palette.textSecondary, marginBottom: 4 }}>Logo</Text>
-              <TouchableOpacity
-                onPress={pickLogo}
-                style={{ flexDirection: "row", alignItems: "center", gap: Gap.base, backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.border, padding: Pad.base }}
-              >
-                <View style={{ width: 48, height: 48, borderRadius: Radius.full, overflow: "hidden", backgroundColor: Palette.dark40 }}>
-                  <Image source={pickedLogo?.uri ? { uri: pickedLogo.uri } : form.logo ? { uri: form.logo } : require("@/assets/ejemplos/logo.png")} style={{ width: 48, height: 48 }} resizeMode="cover" />
-                </View>
-                <Text style={{ color: Palette.text, fontSize: 14, fontFamily: Fonts.medium }}>Seleccionar imagen</Text>
-              </TouchableOpacity>
-              <Text style={{ color: Palette.textMuted, fontSize: 11, marginTop: 4 }}>200×200px — PNG o WebP (~20-50 KB)</Text>
-            </View>
-          </View>
+        <View style={{ width: "100%", maxWidth: MaxContentWidth, gap: Gap.lg }}>
+          <FormImagePicker uri={pickedLogo?.uri ?? form.logo} label={pickedLogo?.uri || form.logo ? "Cambiar logo" : "Agregar logo del equipo"} hint="Opcional · 200 × 200 px, PNG o WebP." onPress={pickLogo} disabled={saving} icon="shield" />
+          <FormSection title="Datos del equipo" hint="Dale una identidad a tu plantilla." icon="groups">
+            <FormTextField label="Nombre del equipo *" icon="shield" placeholder="Ej. Dragones FC" value={form.nombre} onChangeText={(nombre) => { setForm((previous) => ({ ...previous, nombre })); setNombreError("") }} editable={!saving} maxLength={20} error={nombreError} counter={`${form.nombre.length}/20`} returnKeyType="done" onSubmitEditing={handleSave} />
+          </FormSection>
         </View>
-
-        <TouchableOpacity
-          onPress={handleSave}
-          disabled={saving}
-          style={{ backgroundColor: Palette.cyan, borderRadius: Radius.md, paddingVertical: Pad.md, alignItems: "center", opacity: saving ? 0.6 : 1 }}
-        >
-          {saving ? (
-            <ActivityIndicator size="small" color={Palette.onAccent} />
-          ) : (
-            <Text style={{ fontSize: 16, fontFamily: Fonts.semiBold, color: Palette.onAccent }}>
-              {isEdit ? "Guardar cambios" : "Crear equipo"}
-            </Text>
-          )}
-        </TouchableOpacity>
       </KeyboardAwareScrollView>
+      <FormSaveBar label={isEdit ? "Guardar cambios" : "Crear equipo"} saving={saving} onSave={handleSave} onHeightChange={setFooterHeight} />
       <ConfirmationModal
         visible={showDiscard}
         title="Descartar cambios"

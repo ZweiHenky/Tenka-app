@@ -238,7 +238,7 @@ export interface CreateDivisionInput {
   horarioPartido?: string
   duracionPartido?: number
   descanso?: number
-  fechaInicio?: string
+  fechaInicio?: string | null
   fechaFin?: string
   ligaId: string
   estadoLigaId?: string

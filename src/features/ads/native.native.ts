@@ -1,6 +1,7 @@
 import Constants, { ExecutionEnvironment } from "expo-constants"
-import { AppState } from "react-native"
-import { ANDROID_AD_UNITS } from "./policy"
+import { AppState, Platform } from "react-native"
+import { adUnitsForPlatform } from "./policy"
+import { ADS_ENABLED } from "./config"
 
 export type AdsSdk = typeof import("react-native-google-mobile-ads")
 let sdk: AdsSdk | null = null
@@ -12,7 +13,7 @@ let showing = false
 let finishShow: (() => void) | null = null
 
 export function initializeAds(): Promise<AdsSdk | null> {
-  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return Promise.resolve(null)
+  if (!ADS_ENABLED || !adUnitsForPlatform(Platform.OS) || Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return Promise.resolve(null)
   if (initialization) return initialization
   initialization = (async () => {
     const module = await import("react-native-google-mobile-ads")
@@ -43,9 +44,11 @@ export function prepareInterstitial(module: AdsSdk, live: boolean) {
 }
 
 function prepare(module: AdsSdk, live: boolean) {
+  const units = adUnitsForPlatform(Platform.OS)
+  if (!units) return
   if (showing || (ad && (!loadedAt || Date.now() - loadedAt < 3_600_000))) return
   discardInterstitial()
-  ad = module.InterstitialAd.createForAdRequest(live ? ANDROID_AD_UNITS.interstitial : module.TestIds.INTERSTITIAL)
+  ad = module.InterstitialAd.createForAdRequest(live ? units.interstitial : module.TestIds.INTERSTITIAL)
   removeListeners = [
     ad.addAdEventListener(module.AdEventType.LOADED, () => { loadedAt = Date.now() }),
     ad.addAdEventListener(module.AdEventType.CLOSED, () => {
@@ -91,7 +94,7 @@ export async function showInterstitial(onOpened: () => void): Promise<void> {
 }
 
 export async function openAdPrivacy() {
-  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return
+  if (!ADS_ENABLED || Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return
   const module = sdk ?? await import("react-native-google-mobile-ads")
   try {
     await module.AdsConsent.requestInfoUpdate()

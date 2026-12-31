@@ -7,10 +7,12 @@ import { committed, notCommitted, withAmbiguousWriteRecovery } from "@/infrastru
 const KEY = "jugadores"
 
 function publicJugador(player: Jugador): Jugador {
-  const copy = { ...player } as Jugador & { userId?: unknown; fotoPublicId?: unknown }
+  const copy = { ...player } as Jugador & { userId?: unknown; fotoPublicId?: unknown; equipoRegistroId?: unknown }
+  if (copy.userId) copy.equipoGestorId = null
   delete copy.userId
   delete copy.fotoPublicId
-  copy.telefono = copy.showPhoneInPublicProfile ? copy.telefono : null
+  delete copy.equipoRegistroId
+  copy.telefono = null
   return copy
 }
 
@@ -42,11 +44,11 @@ async function cancelPlayerQueries(qc: QueryClient) {
   await qc.cancelQueries({ queryKey: [KEY] })
 }
 
-export function useMyProfile(enabled = true) {
+export function useMyProfile(enabled = true, refreshOnEntry = false) {
   return useQuery({
     queryKey: [KEY, "me"],
     queryFn: () => jugadorApi.getMe(),
-    staleTime: 1000 * 60 * 2,
+    staleTime: refreshOnEntry ? 0 : 1000 * 60 * 2,
     retry: false,
     enabled,
   })
@@ -55,7 +57,9 @@ export function useMyProfile(enabled = true) {
 export function useCreateMyProfile() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: { nombre: string; posicion: PosicionJugador; photoAssetId?: string | null; edad?: number }) =>
+    gcTime: 0,
+    onSettled: (_data, _error, variables) => { delete (variables as { telefono?: string }).telefono },
+    mutationFn: (data: { nombre: string; telefono: string; posicion: PosicionJugador; photoAssetId?: string | null; edad?: number }) =>
       withAmbiguousWriteRecovery(
         () => jugadorApi.createMe(data),
         async () => {
@@ -76,6 +80,8 @@ export function useCreateMyProfile() {
 export function useUpdateMyProfile() {
   const qc = useQueryClient()
   return useMutation({
+    gcTime: 0,
+    onSettled: (_data, _error, variables) => { delete variables.telefono },
     mutationFn: (data: UpdateMyProfileInput) =>
       jugadorApi.updateMe(data),
     onSuccess: async (profile, input) => {
@@ -123,6 +129,8 @@ export function useDivisionJugadores(divisionId?: string, equipoId?: string) {
 export function useCreateJugador() {
   const qc = useQueryClient()
   return useMutation({
+    gcTime: 0,
+    onSettled: (_data, _error, variables) => { delete (variables as { telefono?: string }).telefono },
     mutationFn: (data: CreateJugadorInput) => withAmbiguousWriteRecovery(
       () => jugadorApi.create(data),
       async () => {
@@ -166,14 +174,16 @@ export function useAssignJugadorToTeam() {
 
 export function useBuscarJugadorParaEquipo() {
   return useMutation({
-    mutationFn: ({ equipoId, telefono }: { equipoId: string; telefono: string }) =>
-      jugadorApi.findForTeam(equipoId, telefono),
+    mutationFn: ({ equipoId, codigo }: { equipoId: string; codigo: string }) =>
+      jugadorApi.findForTeam(equipoId, codigo),
   })
 }
 
 export function useUpdateJugador() {
   const qc = useQueryClient()
   return useMutation({
+    gcTime: 0,
+    onSettled: (_data, _error, variables) => { delete variables.data.telefono },
     mutationFn: ({ id, data }: { id: string; data: UpdateJugadorInput }) => jugadorApi.update(id, data),
     onSuccess: async (player, vars) => {
       await cancelPlayerQueries(qc)

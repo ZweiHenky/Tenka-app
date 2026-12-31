@@ -1,5 +1,6 @@
 import { useState } from "react"
-import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from "react-native"
+import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native"
+import FormTextField from "@/shared/components/FormTextField"
 import { useToast } from "@/shared/components/Toast"
 import { useUpdateTeamSaldo } from "@/features/division-equipo/hooks/useDivisionEquipo"
 import { isValidSaldoInput, normalizeSaldoInput } from "@/features/division/utils/teamSaldo"
@@ -52,23 +53,15 @@ export default function TeamSaldoEditor({ divisionId, team, onClose }: Props) {
 
   return (
     <View style={{ backgroundColor: Palette.dark, borderWidth: 1, borderColor: Palette.cyan, borderRadius: Radius.lg, padding: Pad.base, gap: Gap.md }}>
-      <View style={{ gap: Gap.micro }}>
-        <Text style={{ color: Palette.textSecondary, fontFamily: Fonts.medium, fontSize: 13 }}>Monto pendiente</Text>
-        <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: Palette.surfaceLight, borderRadius: Radius.md, borderWidth: 1, borderColor: showError ? Palette.danger : Palette.border, paddingHorizontal: Pad.base }}>
-          <Text style={{ color: Palette.textSecondary, fontFamily: Fonts.semiBold, fontSize: 17 }}>$</Text>
-          <TextInput
+          <FormTextField
+            label="Monto pendiente" icon="attach-money" error={showError ? "Usa un monto no negativo con máximo 2 decimales." : undefined}
             value={value}
             onChangeText={(next) => { setValue(next); setShowError(false) }}
             keyboardType="decimal-pad"
             placeholder="0.00"
-            placeholderTextColor={Palette.textMuted}
             editable={!pending}
             selectTextOnFocus
-            style={{ flex: 1, color: Palette.text, fontFamily: Fonts.sans, fontSize: 17, paddingHorizontal: Pad.sm, paddingVertical: Pad.md }}
           />
-        </View>
-        {showError ? <Text style={{ color: Palette.danger, fontFamily: Fonts.sans, fontSize: 12 }}>Usa un monto no negativo con máximo 2 decimales.</Text> : null}
-      </View>
       <TouchableOpacity
         disabled={pending}
         onPress={() => save("0")}

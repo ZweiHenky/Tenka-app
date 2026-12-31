@@ -84,9 +84,9 @@ function PartidoResultEditorForm({ partido, isUpdating, registrarParticipaciones
     if (registration.tarjetas) setTarjetas((current) => tarjetasDeParticipantes(current, next))
   }
 
-  const parseGoles = () => {
-    const gl = parseInt(golesLocal, 10)
-    const gv = parseInt(golesVisitante, 10)
+  const parseGoles = (allowEmpty = false) => {
+    const gl = parseInt(allowEmpty && golesLocal.trim() === "" ? "0" : golesLocal, 10)
+    const gv = parseInt(allowEmpty && golesVisitante.trim() === "" ? "0" : golesVisitante, 10)
     if (isNaN(gl) || isNaN(gv)) {
       toast.error("Ingresa valores numéricos válidos")
       return null
@@ -153,7 +153,7 @@ function PartidoResultEditorForm({ partido, isUpdating, registrarParticipaciones
       onSave(0, 0, "PROGRAMADO", [], undefined, undefined, partido.tipoPartido)
       return
     }
-    const parsed = parseGoles()
+    const parsed = parseGoles(targetEstado === "SUSPENDIDO")
     if (!parsed) return
     const penales = parsePenales()
     onSave(parsed.gl, parsed.gv, targetEstado, allocations, penales?.pl ?? undefined, penales?.pv ?? undefined, partido.tipoPartido)

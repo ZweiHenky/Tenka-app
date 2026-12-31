@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react"
-import { ActivityIndicator, Linking, TouchableOpacity, View, Text } from "react-native"
+import { ActivityIndicator, TouchableOpacity, View, Text } from "react-native"
 import { useIsFocused, useLocalSearchParams, router } from "expo-router"
 import { useTourGuide, type TourStep } from "@wrack/react-native-tour-guide"
 import { tourConfig, tourYaCompletado } from "@/shared/utils/tour-config"
@@ -32,7 +32,7 @@ import { quotaExhaustedMessage, quotaIsExhausted } from "@/features/users/quota"
 import ManagementAccessGate from "@/features/billing/components/ManagementAccessGate"
 import { env } from "@/infrastructure/config/env"
 import { publicAppLink } from "@/shared/utils/public-app-link"
-import { googleMapsUrl } from "@/shared/utils/maps-url"
+import { openMap } from "@/shared/utils/open-map"
 
 export default function LeagueDetailScreen() {
   const Palette = usePalette()
@@ -374,11 +374,7 @@ export default function LeagueDetailScreen() {
                       <TouchableOpacity
                         accessibilityRole="link"
                         accessibilityLabel={`Cómo llegar a ${league.nombre}`}
-                        onPress={() => {
-                          void Linking.openURL(googleMapsUrl(league.ubicacion, direccion ?? "")).catch(() => {
-                            toast.error("No se pudo abrir el mapa.")
-                          })
-                        }}
+                        onPress={() => openMap(league.ubicacion, direccion ?? "")}
                         style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Gap.sm, paddingHorizontal: Pad.md, paddingVertical: Pad.sm, borderRadius: Radius.md, borderWidth: 1, borderColor: Palette.cyanDark, backgroundColor: Palette.cyan10 }}
                       >
                         <MaterialIcons name="directions" size={18} color={Palette.cyan} />

@@ -10,6 +10,7 @@ export default function TeamLayout() {
     <AuthGate><Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="team-form" />
+      <Stack.Screen name="player-form" />
       <Stack.Screen name="[id]" />
     </Stack></AuthGate>
   )

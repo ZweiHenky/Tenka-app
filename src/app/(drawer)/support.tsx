@@ -76,7 +76,19 @@ export default function SupportScreen() {
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: Pad.xl, gap: Gap.lg }}
             ItemSeparatorComponent={() => <View style={{ height: Gap.lg }} />}
-            ListFooterComponent={<AdPrivacyButton />}
+            ListFooterComponent={
+              <View style={{ gap: Gap.md }}>
+                <View style={{ gap: Gap.sm, paddingVertical: Pad.base }}>
+                  <Text style={{ fontSize: 15, color: Palette.text, fontFamily: Fonts.medium }}>
+                    ¿Necesitas más ayuda?
+                  </Text>
+                  <Text selectable style={{ fontSize: 14, color: Palette.cyan }}>
+                    support@tenka.studio
+                  </Text>
+                </View>
+                <AdPrivacyButton />
+              </View>
+            }
             ListHeaderComponent={
               <View style={{ gap: Gap.md, marginBottom: Gap.md }}>
                 <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: Palette.surface, borderRadius: Radius.md, borderWidth: 1, borderColor: search ? Palette.borderActive : Palette.border, paddingHorizontal: Pad.base, gap: Gap.sm }}>

@@ -12,6 +12,7 @@ import {
   useDivisionScheduleStore,
   canDeleteSlot,
   weekMondayFor,
+  scheduleReferenceDate,
   type DivisionSchedule,
 } from '../divisionSchedule'
 
@@ -24,6 +25,58 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }))
 
 // ---- Pure function tests ----
+
+describe('fecha inicial opcional', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 6, 10))
+    useDivisionScheduleStore.setState({ schedules: {}, habilitados: {}, programacionGuardada: {} })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('permite empezar hoy domingo sin incluir lunes ni sábado anteriores', () => {
+    const store = useDivisionScheduleStore.getState()
+    store.initSchedule('d1', 'L,S,D', '12:00 - 16:00', 60, 0, undefined, 2, [], [], { initialDate: '2026-12-06' })
+    expect(useDivisionScheduleStore.getState().schedules.d1.slots.map((slot) => slot.fecha)).toEqual(['2026-12-06', '2026-12-06'])
+  })
+
+  it('avanza una semana desde la jornada creada, sin regresar al inicio elegido', () => {
+    const store = useDivisionScheduleStore.getState()
+    store.initSchedule('d1', 'D', '12:00 - 16:00', 60, 0, undefined, 2, [], [], { initialDate: '2026-12-06' })
+    store.advanceSchedule('d1', '2026-12-06T06:01:00.000Z', { faseLiga: true })
+    expect(useDivisionScheduleStore.getState().schedules.d1.slots.map((slot) => slot.fecha)).toEqual(['2026-12-13', '2026-12-13'])
+    expect(useDivisionScheduleStore.getState().schedules.d1.initialDateSnapshot).toBeUndefined()
+  })
+
+  it('respeta fechas futuras y busca el siguiente día de juego si el elegido no coincide', () => {
+    expect(scheduleReferenceDate(null, '2026-12-20', 'D')).toBe('2026-12-20')
+    expect(scheduleReferenceDate(null, '2026-12-06', 'L')).toBe('2026-12-07')
+    expect(scheduleReferenceDate('2026-12-20', '2026-12-06', 'D')).toBe('2026-12-21')
+    expect(scheduleReferenceDate(null, null, 'D')).toBeUndefined()
+  })
+
+  it('guarda una fecha futura y al quitarla recupera la programación automática', () => {
+    const store = useDivisionScheduleStore.getState()
+    store.initSchedule('d1', 'D', '12:00 - 14:00', 60, 0, undefined, 2, [], [], { initialDate: '2026-12-20' })
+    expect(useDivisionScheduleStore.getState().schedules.d1.slots[0].fecha).toBe('2026-12-20')
+    store.syncSchedule('d1', null)
+    store.initSchedule('d1', 'D', '12:00 - 14:00', 60, 0, undefined, 2)
+    expect(useDivisionScheduleStore.getState().schedules.d1.slots[0].fecha).toBe('2026-12-13')
+  })
+
+  it('usa los horarios por cancha y permite recuperar el primer día al borrar la última jornada', () => {
+    const courtSchedules = new Map([
+      ['c1', { diasPartido: 'S', horarioPartido: '12:00 - 14:00' }],
+      ['c2', { diasPartido: 'D', horarioPartido: '12:00 - 14:00' }],
+    ])
+    const store = useDivisionScheduleStore.getState()
+    store.initSchedule('d1', 'S,D', '12:00 - 14:00', 60, 0, undefined, 2, [], ['c1', 'c2'], { initialDate: '2026-12-06', courtSchedules })
+    expect(useDivisionScheduleStore.getState().schedules.d1.slots.every((slot) => slot.fecha === '2026-12-06' && slot.canchaId === 'c2')).toBe(true)
+    store.advanceSchedule('d1', '2026-12-06')
+    store.syncSchedule('d1', null, { initialDate: '2026-12-06' })
+    expect(useDivisionScheduleStore.getState().schedules.d1.slots.every((slot) => slot.fecha === '2026-12-06')).toBe(true)
+  })
+})
 
 describe('isValidDateStr', () => {
   it('accepts valid YYYY-MM-DD', () => {
@@ -387,9 +440,10 @@ describe('generateSlots', () => {
   })
 
   it('handles undefined refDate by using next Monday from tomorrow', () => {
-    // Can't assert exact dates or times without controlling system clock,
-    // but assert structure and valid dates
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 27, 12))
     const slots = generateSlots('L,M,Mi,J,V', '18:00 - 20:00', 60, 0, undefined, 5)
+    expect(slots[0].fecha).toBe('2026-12-28')
     expect(slots).toHaveLength(5)
     for (const s of slots) {
       expect(isValidDateStr(s.fecha)).toBe(true)
@@ -398,11 +452,21 @@ describe('generateSlots', () => {
   })
 
   it('uses next Monday from tomorrow when refDate is invalid', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 27, 12))
     const slots = generateSlots('L,M,Mi,J,V', '18:00 - 20:00', 60, 0, 'NaN-NaN-NaN', 3)
+    expect(slots[0].fecha).toBe('2026-12-28')
     expect(slots).toHaveLength(3)
     for (const s of slots) {
       expect(isValidDateStr(s.fecha)).toBe(true)
     }
+  })
+
+  it('limita la semana al viernes disponible al cambiar de año', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 31, 12))
+    const slots = generateSlots('L,M,Mi,J,V', '18:00 - 20:00', 60, 0, undefined, 5)
+    expect(slots.map((slot) => slot.fecha)).toEqual(['2027-01-01', '2027-01-01'])
   })
 
   it('never produces NaN dates', () => {
@@ -851,7 +915,11 @@ describe('useDivisionScheduleStore', () => {
   })
 
   describe('initSchedule - repair corrupted NaN dates', () => {
+    afterEach(() => vi.useRealTimers())
+
     it('repairs schedule with NaN refDate', () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date(2026, 11, 27, 12))
       const corrupted: DivisionSchedule = {
         divisionId: 'div-4',
         slots: [

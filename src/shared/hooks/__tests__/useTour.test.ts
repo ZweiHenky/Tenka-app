@@ -47,6 +47,7 @@ describe("useTour", () => {
     mocks.tourGuide.isActive = false
     mocks.tourGuide.activeTourId = undefined
     mocks.getItem.mockResolvedValue(null)
+    mocks.setItem.mockResolvedValue(undefined)
   })
 
   afterEach(() => {
