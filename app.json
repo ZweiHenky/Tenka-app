@@ -91,7 +91,6 @@
           "androidAppId": "ca-app-pub-3582580400603793~4322493500",
           "iosAppId": "ca-app-pub-3582580400603793~7285310563",
           "delayAppMeasurementInit": true,
-          "userTrackingUsageDescription": "Tu permiso permite usar el identificador del dispositivo para personalizar anuncios y medir su rendimiento.",
           "skAdNetworkItems": [
             "cstr6suwn9.skadnetwork",
             "4fzdc2evr5.skadnetwork",
