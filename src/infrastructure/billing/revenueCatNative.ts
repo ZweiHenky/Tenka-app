@@ -1,7 +1,6 @@
 import { Platform } from "react-native"
 import Purchases, {
   LOG_LEVEL,
-  STORE_REPLACEMENT_MODE,
   type CustomerInfoUpdateListener,
 } from "react-native-purchases"
 import { env } from "@/infrastructure/config/env"
@@ -22,8 +21,6 @@ const gateway: RevenueCatGateway = {
   getOfferings: () => Purchases.getOfferings(),
   restorePurchases: () => Purchases.restorePurchases(),
   purchasePackage: (aPackage) => Purchases.purchasePackage(aPackage),
-  purchasePackageChange: (aPackage, productChangeInfo) =>
-    Purchases.purchasePackage(aPackage, null, productChangeInfo),
   addCustomerInfoUpdateListener: (listener: CustomerInfoUpdateListener) => {
     Purchases.addCustomerInfoUpdateListener(listener)
   },
@@ -76,59 +73,5 @@ export const adFreeStoreClient = {
     const attached = await revenueCatClient.attach(appUserId)
     if (attached.status !== "READY") throw new RevenueCatRuntimeError("PRE_PURCHASE_FAILED", "La tienda no está disponible")
     await runtime.restorePurchases(appUserId)
-  },
-}
-
-export class GooglePlaySandboxPurchaseError extends Error {
-  constructor(public readonly code: "SANDBOX_DISABLED") {
-    super("Google Play sandbox purchases are disabled")
-    this.name = "GooglePlaySandboxPurchaseError"
-  }
-}
-
-export const developmentGooglePlaySandboxClient = {
-  async purchase(input: {
-    appUserId: string
-    role: string
-    catalogEnvironment: string
-    selection: BillingPackageSelection
-  }) {
-    if ((env.APP_ENV !== "local" && env.APP_ENV !== "preview")
-      || Platform.OS !== "android"
-      || !env.BILLING_GOOGLE_SANDBOX_PURCHASES
-      || input.role !== "LIGA"
-      || input.catalogEnvironment !== "PREVIEW") {
-      throw new GooglePlaySandboxPurchaseError("SANDBOX_DISABLED")
-    }
-    const attached = await revenueCatClient.attach(input.appUserId)
-    if (attached.status !== "READY") throw new GooglePlaySandboxPurchaseError("SANDBOX_DISABLED")
-    return runtime.purchasePackage(input.appUserId, input.selection)
-  },
-}
-
-export const developmentGooglePlayProductChangeClient = {
-  async purchasePackageChange(input: {
-    appUserId: string
-    role: string
-    catalogEnvironment: string
-    selection: BillingPackageSelection
-    oldProductIdentifier: string
-    replacementMode: "CHARGE_PRORATED_PRICE" | "DEFERRED"
-  }) {
-    if ((env.APP_ENV !== "local" && env.APP_ENV !== "preview")
-      || Platform.OS !== "android"
-      || !env.BILLING_GOOGLE_SANDBOX_PURCHASES
-      || input.role !== "LIGA"
-      || input.catalogEnvironment !== "PREVIEW") {
-      throw new GooglePlaySandboxPurchaseError("SANDBOX_DISABLED")
-    }
-    const attached = await revenueCatClient.attach(input.appUserId)
-    if (attached.status !== "READY") throw new GooglePlaySandboxPurchaseError("SANDBOX_DISABLED")
-    return runtime.purchasePackageChange(input.appUserId, input.selection, {
-      oldProductIdentifier: input.oldProductIdentifier,
-      replacementMode: input.replacementMode === "CHARGE_PRORATED_PRICE"
-        ? STORE_REPLACEMENT_MODE.CHARGE_PRORATED_PRICE
-        : STORE_REPLACEMENT_MODE.DEFERRED,
-    })
   },
 }

@@ -4,8 +4,6 @@ import type {
   MakePurchaseResult,
   PurchasesPackage,
   PurchasesOfferings,
-  STORE_REPLACEMENT_MODE,
-  StoreProductChangeInfo,
 } from "react-native-purchases"
 import {
   BillingPackageResolutionError,
@@ -40,10 +38,6 @@ export interface RevenueCatGateway {
   getOfferings(): Promise<PurchasesOfferings>
   restorePurchases?(): Promise<CustomerInfo>
   purchasePackage(aPackage: PurchasesPackage): Promise<MakePurchaseResult>
-  purchasePackageChange(
-    aPackage: PurchasesPackage,
-    productChangeInfo: StoreProductChangeInfo,
-  ): Promise<MakePurchaseResult>
   addCustomerInfoUpdateListener(listener: CustomerInfoUpdateListener): void
   removeCustomerInfoUpdateListener(listener: CustomerInfoUpdateListener): void
 }
@@ -174,36 +168,6 @@ export function createRevenueCatRuntime(gateway: RevenueCatGateway) {
     }
   }
 
-  const purchasePackageChange = async (
-    expectedAppUserId: string,
-    selection: BillingPackageSelection,
-    change: {
-      oldProductIdentifier: string
-      replacementMode: STORE_REPLACEMENT_MODE
-    },
-  ): Promise<void> => {
-    const operationGeneration = generation
-    assertCurrent(operationGeneration, expectedAppUserId)
-    let selectedPackage: PurchasesPackage
-    try {
-      const offerings = await gateway.getOfferings()
-      assertCurrent(operationGeneration, expectedAppUserId)
-      selectedPackage = resolveBillingPackage(offerings, selection)
-    } catch (error) {
-      if (error instanceof RevenueCatRuntimeError || error instanceof BillingPackageResolutionError) throw error
-      throw new RevenueCatRuntimeError("PRE_PURCHASE_FAILED", "RevenueCat failed before opening the store")
-    }
-    await gateway.purchasePackageChange(selectedPackage, change)
-    try {
-      assertCurrent(operationGeneration, expectedAppUserId)
-    } catch {
-      throw new RevenueCatRuntimeError(
-        "PURCHASE_CONFIRMED_IDENTITY_CHANGED",
-        "RevenueCat identity changed after the store confirmed the purchase",
-      )
-    }
-  }
-
   const subscribeToCustomerInfo = (
     expectedAppUserId: string,
     listener: (customerInfo: CustomerInfo) => void,
@@ -234,7 +198,6 @@ export function createRevenueCatRuntime(gateway: RevenueCatGateway) {
       await gateway.restorePurchases()
       assertCurrent(operationGeneration, expectedAppUserId)
     },
-    purchasePackageChange,
     subscribeToCustomerInfo,
   }
 }

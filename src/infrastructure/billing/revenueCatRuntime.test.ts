@@ -4,7 +4,6 @@ import type {
   MakePurchaseResult,
   PurchasesPackage,
   PurchasesOfferings,
-  STORE_REPLACEMENT_MODE,
 } from "react-native-purchases"
 import { describe, expect, it, vi } from "vitest"
 import {
@@ -34,7 +33,6 @@ function setup(initialAppUserId: string | null = null) {
     getOfferings: vi.fn().mockResolvedValue({ all: {}, current: null } as unknown as PurchasesOfferings),
     restorePurchases: vi.fn().mockResolvedValue({} as CustomerInfo),
     purchasePackage: vi.fn().mockResolvedValue({ productIdentifier: "product-1" } as MakePurchaseResult),
-    purchasePackageChange: vi.fn().mockResolvedValue({ productIdentifier: "product-1" } as MakePurchaseResult),
     addCustomerInfoUpdateListener: vi.fn((listener) => { listeners.add(listener) }),
     removeCustomerInfoUpdateListener: vi.fn((listener) => { listeners.delete(listener) }),
   }
@@ -124,14 +122,11 @@ describe("RevenueCat identity runtime", () => {
     await runtime.attach({ apiKey: "goog_public", appUserId: "billing_account-a", logLevel: "DEBUG" })
     vi.mocked(gateway.getOfferings).mockRejectedValueOnce(new Error("network unavailable"))
 
-    await expect(runtime.purchasePackageChange("billing_account-a", {
-      offeringId: "capacity_4", packageId: "$rc_annual",
-      productIdentifier: "tenka_capacity_4:annual", subscriptionPeriod: "P1Y",
-    }, {
-      oldProductIdentifier: "tenka_capacity_2:monthly",
-      replacementMode: "DEFERRED" as STORE_REPLACEMENT_MODE,
+    await expect(runtime.purchasePackage("billing_account-a", {
+      offeringId: "tenka_plan_1_v1", packageId: "$rc_monthly",
+      productIdentifier: "tenka_plan_1:monthly", subscriptionPeriod: "P1M",
     })).rejects.toMatchObject({ code: "PRE_PURCHASE_FAILED" })
-    expect(gateway.purchasePackageChange).not.toHaveBeenCalled()
+    expect(gateway.purchasePackage).not.toHaveBeenCalled()
   })
 
   it("rejects non-canonical or empty identities", async () => {
@@ -248,40 +243,5 @@ describe("RevenueCat identity runtime", () => {
     pending.resolve({ productIdentifier: "tenka_capacity_2" } as MakePurchaseResult)
 
     await expect(result).rejects.toMatchObject({ code: "PURCHASE_CONFIRMED_IDENTITY_CHANGED" })
-  })
-
-  it("re-resolves an exact package and passes product-change identity and mode", async () => {
-    const { gateway, runtime } = setup()
-    const selectedPackage = {
-      identifier: "$rc_annual",
-      offeringIdentifier: "capacity_4",
-      product: {
-        identifier: "tenka_capacity_4:annual",
-        subscriptionPeriod: "P1Y",
-        priceString: "$1,999.00",
-        currencyCode: "MXN",
-      },
-    } as PurchasesPackage
-    vi.mocked(gateway.getOfferings).mockResolvedValue({
-      all: { capacity_4: { identifier: "capacity_4", availablePackages: [selectedPackage] } },
-      current: null,
-    } as unknown as PurchasesOfferings)
-    await runtime.attach({ apiKey: "goog_public", appUserId: "billing_account-a", logLevel: "DEBUG" })
-
-    await runtime.purchasePackageChange("billing_account-a", {
-      offeringId: "capacity_4",
-      packageId: "$rc_annual",
-      productIdentifier: "tenka_capacity_4:annual",
-      subscriptionPeriod: "P1Y",
-    }, {
-      oldProductIdentifier: "tenka_capacity_2:monthly",
-      replacementMode: "CHARGE_PRORATED_PRICE" as STORE_REPLACEMENT_MODE,
-    })
-
-    expect(gateway.purchasePackageChange).toHaveBeenCalledExactlyOnceWith(selectedPackage, {
-      oldProductIdentifier: "tenka_capacity_2:monthly",
-      replacementMode: "CHARGE_PRORATED_PRICE",
-    })
-    expect(gateway.purchasePackage).not.toHaveBeenCalled()
   })
 })
