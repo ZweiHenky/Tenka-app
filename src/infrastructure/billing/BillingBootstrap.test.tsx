@@ -63,18 +63,18 @@ describe("BillingBootstrap", () => {
   it("detaches and removes private billing cache without a session", async () => {
     const { client, wrapper } = setup()
     client.setQueryData(billingKeys.state("user-a"), { revenueCatAppUserId: "billing_account-a" })
-    client.setQueryData(billingKeys.catalog(), { available: true })
-    client.setQueryData(
-      billingKeys.offerings("billing_account-a", "v1", "ios", "PREVIEW"),
-      { all: {} },
-    )
+    // Una actualización puede encontrar claves de la versión por capacidad.
+    const legacyCatalog = ["billing", "catalog"] as const
+    const legacyOfferings = ["billing", "offerings", "billing_account-a", "v1", "ios", "PREVIEW"] as const
+    client.setQueryData(legacyCatalog, { available: true })
+    client.setQueryData(legacyOfferings, { all: {} })
 
     render(<BillingBootstrap />, { wrapper })
 
     await waitFor(() => expect(mocks.detach).toHaveBeenCalled())
     expect(client.getQueryData(billingKeys.state("user-a"))).toBeUndefined()
-    expect(client.getQueryData(billingKeys.offerings("billing_account-a", "v1", "ios", "PREVIEW"))).toBeUndefined()
-    expect(client.getQueryData(billingKeys.catalog())).toEqual({ available: true })
+    expect(client.getQueryData(legacyOfferings)).toBeUndefined()
+    expect(client.getQueryData(legacyCatalog)).toEqual({ available: true })
   })
 
   it.each(["CAPITAN", "ADMINISTRADOR"] as const)("does not attach RevenueCat for %s", async (role) => {
